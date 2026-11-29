@@ -724,7 +724,7 @@ async function handle(message: ClientMessage, ws: ServerWebSocket<unknown>): Pro
       break;
     }
     case "follow":
-      screens.follow(ws, message.runIds, message.size);
+      screens.follow(ws, message.runIds, message.size, message.shown);
       return;
     case "grid-add": {
       const refused = await addToGrid(message.cell, message.name);

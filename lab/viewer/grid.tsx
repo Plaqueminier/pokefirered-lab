@@ -12,10 +12,11 @@ import { PartySheet, StarterName, WhiteoutPill, whiteoutLook } from "./grid-part
 import { hoursText, spendText, timeLimitFrame } from "../src/protocol";
 import { BotsPanel, botRunKey, replayKey } from "./runs";
 import { clock } from "./stats-format";
+import type { Tab } from "./tabs";
 
 type Status = Extract<ServerMessage, { type: "status" }>;
 
-type GridData = { status: Status | null; records: readonly string[]; facts: Readonly<Record<string, RecordFacts>>; bots: readonly BotInfo[]; providers: readonly ProviderStatus[]; size: GridSize; visible: boolean };
+type GridData = { status: Status | null; records: readonly string[]; facts: Readonly<Record<string, RecordFacts>>; bots: readonly BotInfo[]; providers: readonly ProviderStatus[]; size: GridSize; tab: Tab };
 
 /** The form "Bots", open on a Run record to continue it in the same Run. */
 export type BotsForm = (continued?: string) => ComponentChildren;
@@ -393,7 +394,7 @@ type GridOptions = {
 };
 
 export class GridTab {
-  readonly #data = new Store<GridData>({ status: null, records: [], facts: {}, bots: [], providers: [], size: 4, visible: false });
+  readonly #data = new Store<GridData>({ status: null, records: [], facts: {}, bots: [], providers: [], size: 4, tab: "grid" });
   #followed: string | null = null;
 
   constructor(
@@ -416,8 +417,9 @@ export class GridTab {
     this.#patch({ bots, providers });
   }
 
-  onTab(visible: boolean): void {
-    this.#patch({ visible });
+  onTab(tab: Tab): void {
+    this.#data.hold(tab !== "grid");
+    this.#patch({ tab });
   }
 
   onOpen(): void {
@@ -432,11 +434,12 @@ export class GridTab {
 
   #follow(): void {
     const value = this.#data.value;
-    const runIds = value.visible ? cellsOf(value).flatMap((cell) => (cell ? [cell.runId] : [])) : [];
-    const key = `${value.size}: ${runIds.join(" ")}`;
+    const runIds = value.tab === "grid" ? cellsOf(value).flatMap((cell) => (cell ? [cell.runId] : [])) : [];
+    const shown = value.tab === "lab";
+    const key = `${value.size} ${shown}: ${runIds.join(" ")}`;
     if (key === this.#followed) return;
     this.#followed = key;
-    this.options.send({ type: "follow", runIds, size: value.size });
+    this.options.send({ type: "follow", runIds, size: value.size, shown });
   }
 
   #setSize(size: GridSize): void {

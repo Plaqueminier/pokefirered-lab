@@ -69,6 +69,9 @@ const evolutionsTab = new EvolutionsTab($("evolutions"), {
     tabs.show("lab");
   },
 });
+const cellTip = new Store<CellTip | null>(null);
+const map = new WholeMap(send, cellTip);
+const lab = new LabTab($("lab"), $("toasts"), { shared, send, map, cellTip, fromGrid, backToGrid: () => tabs.show("grid"), settings, settingsActions: { setOverlay, setSound, setVolume } });
 const tabs = new ViewerTabs(
   {
     nav: $("nav"),
@@ -77,7 +80,8 @@ const tabs = new ViewerTabs(
   (tab) => {
     if (tab !== "lab") releaseKeys();
     gridShown = tab === "grid";
-    gridTab.onTab(gridShown);
+    lab.onTab(tab === "lab");
+    gridTab.onTab(tab);
     raceTab.onTab(tab === "race");
     evolutionsTab.onTab(tab === "evolutions");
     syncAudio();
@@ -86,9 +90,6 @@ const tabs = new ViewerTabs(
 mountComponentsTab($("components"));
 const bots = new Store<BotInfo[] | null>(null);
 mountDocTab($("doc"), bots);
-const cellTip = new Store<CellTip | null>(null);
-const map = new WholeMap(send, cellTip);
-const lab = new LabTab($("lab"), $("toasts"), { shared, send, map, cellTip, fromGrid, backToGrid: () => tabs.show("grid"), settings, settingsActions: { setOverlay, setSound, setVolume } });
 
 function drawGame(screen: Uint8Array): void {
   image.data.set(screen);

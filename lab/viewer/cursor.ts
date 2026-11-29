@@ -21,6 +21,8 @@ export type Readable<T> = { readonly value: T; subscribe(listener: (value: T) =>
 
 export class Store<T> implements Readable<T> {
   readonly #listeners = new Set<(value: T) => void>();
+  #held = false;
+  #missed = false;
 
   constructor(private current: T) {}
 
@@ -31,7 +33,16 @@ export class Store<T> implements Readable<T> {
   set(next: T): void {
     if (next === this.current) return;
     this.current = next;
-    for (const listener of this.#listeners) listener(next);
+    if (this.#held) this.#missed = true;
+    else for (const listener of this.#listeners) listener(next);
+  }
+
+  /** A hidden tab holds its Store: the value changes, but the tab draws only once when it shows again. */
+  hold(held: boolean): void {
+    this.#held = held;
+    if (held || !this.#missed) return;
+    this.#missed = false;
+    for (const listener of this.#listeners) listener(this.current);
   }
 
   subscribe(listener: (value: T) => void): () => void {

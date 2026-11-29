@@ -257,7 +257,8 @@ export class WholeMap {
   #draw(): void {
     const canvas = this.#canvas;
     const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
+    // A hidden tab or panel does not draw: #resize draws when the canvas shows again.
+    if (!canvas || !ctx || !canvas.checkVisibility()) return;
     ctx.fillStyle = this.#background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const floors = this.#layout();
@@ -287,8 +288,9 @@ export class WholeMap {
     const ratio = window.devicePixelRatio || 1;
     const width = Math.round(rect.width * ratio);
     const height = Math.round(rect.height * ratio);
-    // The Doc tab hides the canvas (size 0); a #fit when it shows again resets the zoom.
-    if (width === 0 || (width === canvas.width && height === canvas.height)) return;
+    // A hidden tab hides the canvas (size 0); a #fit when it shows again resets the zoom.
+    if (width === 0) return;
+    if (width === canvas.width && height === canvas.height) return this.#draw();
     canvas.width = width;
     canvas.height = height;
     const current = this.#shown().grid;

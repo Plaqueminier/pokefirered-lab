@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ShownEvent } from "../src/protocol";
-import { EventChunks } from "./cursor";
+import { EventChunks, Store } from "./cursor";
 
 function events(from: number, count: number): ShownEvent[] {
   return Array.from({ length: count }, (_, i) => ({ type: "map", frame: from + i, map: "PalletTown" }) as unknown as ShownEvent);
@@ -28,5 +28,23 @@ describe("the chunks of a list of events", () => {
     const added = chunks.receive({ type: "events-added", from: 2, events: events(10, 1), total: 3, quiet: false });
     expect(added).toMatchObject({ kind: "done", quiet: false });
     expect(frames(added)).toEqual([0, 1, 10]);
+  });
+});
+
+describe("the Store of a hidden tab", () => {
+  test("a held Store keeps its value, and tells it once when the tab shows again", () => {
+    const store = new Store(0);
+    const told: number[] = [];
+    store.subscribe((value) => told.push(value));
+    store.hold(true);
+    store.set(1);
+    store.set(2);
+    expect(store.value).toBe(2);
+    expect(told).toEqual([]);
+    store.hold(false);
+    expect(told).toEqual([2]);
+    store.hold(true);
+    store.hold(false);
+    expect(told).toEqual([2]);
   });
 });

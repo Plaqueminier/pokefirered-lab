@@ -563,6 +563,10 @@ export class LabTab {
     render(<Toasts toasts={this.#toasts} close={(id) => this.#close(id)} />, toastRoot);
   }
 
+  onTab(shown: boolean): void {
+    this.#data.hold(!shown);
+  }
+
   onSettings(settings: ScreenSettings): void {
     this.#patch({ settings });
   }

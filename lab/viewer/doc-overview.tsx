@@ -108,7 +108,7 @@ const LAB_SPOTS = [
 export function ViewerPage() {
   return (
     <Page
-      lead="Six tabs: Lab, Grid, Race, Evolutions, Doc and Components; a change of tab stops no Run. This page tells the Lab tab; the Grid, the Race and the Evolutions have their own pages."
+      lead="Six tabs: Lab, Grid, Race, Evolutions, Doc and Components; a change of tab stops no Run. The page opens on the Grid tab, and a hidden tab does not draw. This page tells the Lab tab; the Grid, the Race and the Evolutions have their own pages."
       details={[
         ["Keyboard", "in the Grid, Race, Evolutions, Doc and Components tabs, the keyboard does not play. In the Grid, Evolutions, Doc and Components tabs, the arrow keys scroll the page."],
         ["Top bar", "on one line: the Run (choose another Run, or a Run record to replay, in its list), a button “Bots” (start N Runs of a Bot with their maximum total cost or tokens, stop the shown Run), the cost or the tokens with the limit, the Stuck counter, the Model calls, the badges, the money, the map and the time."],
@@ -199,7 +199,7 @@ export function GridPage() {
         ["Reload", "the Grid does not keep its replays when the last page closes. The live Runs fill it again."],
         ["Errors", "a worker that fails, or a Run record of another origin, shows its error in its cell."],
         ["Lab tab only", "the panels, the Timeline, the keyboard, the speed and the savestate are for the shown Run. The Grid has no sound, and the arrow keys scroll the page."],
-        ["Screens", "the page asks only for the Runs of its cells, and only while the tab shows. A screen goes out only when its frame changed. A Grid of 9 gets 30 screens a second, the others 60."],
+        ["Screens", "the page asks only for the Runs of its cells, and only while the tab shows. A screen goes out only when its frame changed. A cell of a Grid of 2 or 4 gets 20 screens a second, a cell of a Grid of 9 gets 10. The shown Run gets 60, only while the Lab tab shows. A slow page gets no new screen until it reads the old ones, so its status does not come late."],
       ]}
     >
       <img src={viewerGrid} alt="The Grid tab with 4 replays of Run records" class={SHOT} />

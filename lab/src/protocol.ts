@@ -190,8 +190,8 @@ export function hoursText(frames: number): string {
 export const SCREEN_INTERVAL_MS = 1000 / 60;
 export const STATE_INTERVAL_MS = 100;
 
-/** 30 screens/s for each Run of a Grid of 9: its cells are small (#72). */
-export const SMALL_SCREEN_INTERVAL_MS = 1000 / 30;
+/** A Grid cell needs fewer screens than the Lab tab, and a small cell of a Grid of 9 fewer again (#72). */
+export const GRID_SCREEN_INTERVAL_MS: Record<GridSize, number> = { 2: 1000 / 20, 4: 1000 / 20, 9: 1000 / 10 };
 
 /** First byte of a binary message. */
 export const BinaryKind = { Screen: 1, Audio: 2 } as const;
@@ -355,8 +355,8 @@ export type ClientMessage =
   | { type: "stop-run"; runId: number }
   | { type: "remove-run"; runId: number }
   | { type: "show"; runId: number | null }
-  /** The server also sends the screens of the shown Run. */
-  | { type: "follow"; runIds: number[]; size: GridSize }
+  /** `shown`: the page shows the shown Run (its Lab tab), so the server also sends its screens. */
+  | { type: "follow"; runIds: number[]; size: GridSize; shown: boolean }
   | { type: "grid-add"; name: string; cell: number }
   | { type: "grid-remove"; cell: number }
   | ({ type: "grid-cursor" } & GridCursorControl)

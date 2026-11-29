@@ -36,14 +36,15 @@ export type TabElements = {
 };
 
 export class ViewerTabs {
-  #shown: Tab = "lab";
+  #shown: Tab = "grid";
   #docPage: string | null = new URLSearchParams(location.search).get(DOC_PARAM);
 
+  // The page opens on the Grid: the Lab tab draws all the panels of a Run, the Grid only its cells.
   constructor(
     private readonly ui: TabElements,
     private readonly onShow: (tab: Tab) => void,
   ) {
-    this.show(this.#docPage === null ? "lab" : "doc");
+    this.show(this.#docPage === null ? "grid" : "doc");
   }
 
   show(tab: Tab): void {
