@@ -201,10 +201,11 @@ export function readBoxMons(mem: Memory, decode: Decode): BoxMon[] {
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const expRaw = expTables.bytes();
   const expView = new DataView(expRaw.buffer, expRaw.byteOffset, expRaw.byteLength);
+  const ids = idCounts(mem);
   const mons: BoxMon[] = [];
   for (let mon = 0; mon < raw.byteLength; mon += first.size) {
     const personality = view.getUint32(mon + personalityAt, true);
-    const { substructs, growth, attacks, misc } = decryptMon(personality, view.getUint32(mon + otIdAt, true), view.getUint16(mon + checksumAt, true), raw.slice(mon + secureAt, mon + secureAt + SUBSTRUCT_SIZE * 4));
+    const { substructs, growth, attacks, misc } = decryptMon(ids, personality, view.getUint32(mon + otIdAt, true), view.getUint16(mon + checksumAt, true), raw.slice(mon + secureAt, mon + secureAt + SUBSTRUCT_SIZE * 4));
     const species = substructs.getUint16(growth, true);
     if (species === SPECIES_NONE) continue;
     const index = mon / first.size;
@@ -282,22 +283,38 @@ function partyMove(mem: Memory, decode: Decode, move: number, pp: number, maxPp:
 
 /** The decrypted substructs of a Pokémon and the offsets of the growth, attacks and misc substructs. */
 export function decryptBox(box: Ref): DecryptedMon {
-  return decryptMon(box.field("personality").int(), box.field("otId").int(), box.field("checksum").int(), box.field("secure").bytes(SUBSTRUCT_SIZE * 4));
+  return decryptMon(idCounts(box.mem), box.field("personality").int(), box.field("otId").int(), box.field("checksum").int(), box.field("secure").bytes(SUBSTRUCT_SIZE * 4));
 }
 
 /** `valid`: the substructs give the checksum of the box. SetBoxMonData changes a box before it writes the new checksum. */
 type DecryptedMon = { substructs: DataView; growth: number; attacks: number; misc: number; valid: boolean };
 
+/** The number of species and of moves of the game, with the id 0. */
+type IdCounts = { species: number; moves: number };
+
+function idCounts(mem: Memory): IdCounts {
+  return { species: mem.global("gSpeciesNames").length, moves: mem.global("gMoveNames").length };
+}
+
 // `secure` is changed in place. GetBoxMonData and SetBoxMonData (pokemon.c) decrypt a box in place, and a frame can end before they encrypt it again: then the bytes are already plain.
-function decryptMon(personality: number, otId: number, boxChecksum: number, secure: Uint8Array): DecryptedMon {
+// SetBoxMonData writes the new value before the new checksum. In this frame, no form gives the checksum: the plain bytes win when only they give a species and moves of the game.
+function decryptMon(ids: IdCounts, personality: number, otId: number, boxChecksum: number, secure: Uint8Array): DecryptedMon {
   const key = (personality ^ otId) >>> 0;
   const substructs = new DataView(secure.buffer, secure.byteOffset, secure.byteLength);
-  const plain = checksum(substructs) === boxChecksum;
-  xorSecure(substructs, key);
-  if (plain && checksum(substructs) !== boxChecksum) xorSecure(substructs, key);
-  const valid = plain || checksum(substructs) === boxChecksum;
   const positions = SUBSTRUCT_POSITIONS[personality % SUBSTRUCT_POSITIONS.length];
-  return { substructs, growth: Number(positions[0]) * SUBSTRUCT_SIZE, attacks: Number(positions[1]) * SUBSTRUCT_SIZE, misc: Number(positions[3]) * SUBSTRUCT_SIZE, valid };
+  const [growth, attacks, misc] = [positions[0], positions[1], positions[3]].map((position) => Number(position) * SUBSTRUCT_SIZE);
+  const plain = checksum(substructs) === boxChecksum;
+  const plainIds = hasGameIds(ids, substructs, growth, attacks);
+  xorSecure(substructs, key);
+  const decrypted = checksum(substructs) === boxChecksum;
+  if (!decrypted && (plain || (plainIds && !hasGameIds(ids, substructs, growth, attacks)))) xorSecure(substructs, key);
+  return { substructs, growth, attacks, misc, valid: plain || decrypted };
+}
+
+function hasGameIds(ids: IdCounts, substructs: DataView, growth: number, attacks: number): boolean {
+  const species = substructs.getUint16(growth, true);
+  const moves = Array.from({ length: MAX_MON_MOVES }, (_, slot) => substructs.getUint16(attacks + slot * 2, true));
+  return species !== SPECIES_NONE && species < ids.species && moves.every((move) => move < ids.moves);
 }
 
 function xorSecure(substructs: DataView, key: number): void {
