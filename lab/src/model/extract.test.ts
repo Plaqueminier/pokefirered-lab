@@ -439,6 +439,12 @@ describe("the clearest map", () => {
     expect(legend(none)).not.toContain("switch");
   });
 
+  test("a rock in a passage is x, with no HM and no move, and the legend names it", () => {
+    const lines = atlasExtract(overworld(room("..x..."), [], { x: 0, y: 0 })).lines;
+    expect(rows(lines)).toEqual(["y= 0  @.x..."]);
+    expect(legend(lines)).toContain("x a rock in the passage");
+  });
+
   test("an obstacle that the party can remove is an open cell with no text, and the door past it is in the part of the player", () => {
     const tree = { localId: 1, x: 3, y: 0, name: "CUT TREE", move: "CUT" as const };
     const door = { x: 5, y: 0, behavior: "MB_WARP_DOOR", place: "gym" as const, to: null, arrival: null };

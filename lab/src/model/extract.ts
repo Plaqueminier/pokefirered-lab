@@ -1,4 +1,4 @@
-import { DIRECTION_STEPS, type Direction, KIND, LEDGE, SPIN, STOP, SWITCH, WALL } from "../cells";
+import { DIRECTION_STEPS, type Direction, KIND, LEDGE, PASSAGE_ROCK, SPIN, STOP, SWITCH, WALL } from "../cells";
 import type { FieldMove, Obstacle } from "../game";
 import { type Atlas, type AtlasEdge, type AtlasMap, type AtlasPerson, atlasCells, cellAt, isInnerMap, mapNamed, seenIn, UNSEEN, personName } from "../harness/atlas";
 import { allCells, type Cell, cellKey, elevationAt, elevationLand, inside, kindAt, type MapCells, neighbours } from "../harness/path";
@@ -42,6 +42,7 @@ const LEGEND: [signs: string, text: string][] = [
   [SPIN_SIGNS.join(""), `${SPIN_SIGNS.join(" ")} a spin tile`],
   [STOP, `${STOP} a stop tile`],
   [SWITCH, `${SWITCH} a switch: a boulder on it opens a way`],
+  [PASSAGE_ROCK, `${PASSAGE_ROCK} a rock in the passage`],
   [LONG_MARK, `${LONG_MARK} a target after Z`],
   [OTHER_ELEVATION, `${OTHER_ELEVATION} open ground on another level than the ${KIND.open} cells: a step between the two levels is possible only on stairs (${STAIRS})`],
   [STAIRS, `${STAIRS} stairs between two levels`],

@@ -7,7 +7,7 @@ import { FLAG_SYS_B_DASH } from "../game";
 import { decryptBox } from "../party";
 import { ROM_FILE, Run, START_SAVE } from "../run";
 import { cellAt, mapNamed } from "./atlas";
-import { openAt, overworld, PALLET_DOOR, PARTY_SAVE, setFlag, VARS_START, warpPatch } from "./game-fixtures";
+import { FLOOR_SWITCH_PRESSED, openAt, overworld, PALLET_DOOR, PARTY_SAVE, setFlag, VAR_MAP_SCENE_VICTORY_ROAD_1F, VARS_START, warpPatch, writeVar } from "./game-fixtures";
 import { type ActionEntry, type Bot, Harness, must } from "./harness";
 
 setDefaultTimeout(60_000);
@@ -829,12 +829,7 @@ describe.skipIf(!existsSync(ROM_FILE) || !existsSync(PARTY_SAVE))("STRENGTH, on 
     harness.close();
   });
 
-  test("the 19 pushes of the known solution put the boulder of Victory Road 1F on the switch, and the barrier opens in the Atlas and for a route", async () => {
-    const { harness, run } = await openAt("VictoryRoad_1F", 11, 20, false);
-    learnStrength(run);
-    must(await harness.goTo(11, 17));
-    expect([cellOf(harness, "VictoryRoad_1F", 12, 14), cellOf(harness, "VictoryRoad_1F", 12, 15)]).toEqual(["#", "#"]);
-    expect(await harness.goTo(12, 15)).toMatchObject({ status: "impossible" });
+  async function pushToSwitchOf1F(harness: Harness): Promise<ActionEntry["result"]> {
     const pushes: [number, number, "north" | "south" | "west" | "east", number][] = [
       [7, 18, "south", 1],
       [7, 19, "east", 5],
@@ -844,10 +839,27 @@ describe.skipIf(!existsSync(ROM_FILE) || !existsSync(PARTY_SAVE))("STRENGTH, on 
       [19, 15, "east", 1],
     ];
     for (const [x, y, direction, steps] of pushes) expect(await harness.push(x, y, direction, steps)).toMatchObject({ status: "done", push: { pushes: steps, stop: "steps" } });
-    expect(await harness.push(20, 15, "south", 3)).toMatchObject({ status: "done", push: { pushes: 1, x: 20, y: 16, stop: "switch" } });
-    expect(cellOf(harness, "VictoryRoad_1F", 12, 15)).not.toBe("#");
+    return harness.push(20, 15, "south", 3);
+  }
+
+  test("the 19 pushes of the known solution put the boulder of Victory Road 1F on the switch, which removes the Passage rock from the Atlas and from the route", async () => {
+    const { harness, run } = await openAt("VictoryRoad_1F", 11, 20, false);
+    learnStrength(run);
+    must(await harness.goTo(11, 17));
+    expect([cellOf(harness, "VictoryRoad_1F", 12, 14), cellOf(harness, "VictoryRoad_1F", 12, 15)]).toEqual(["x", "x"]);
+    expect(await harness.goTo(12, 15)).toMatchObject({ status: "impossible", reason: expect.stringContaining("(12, 15) is a blocked cell of VictoryRoad_1F") });
+    expect(await pushToSwitchOf1F(harness)).toMatchObject({ status: "done", push: { pushes: 1, x: 20, y: 16, stop: "switch", opened: true } });
+    expect(cellOf(harness, "VictoryRoad_1F", 12, 15)).not.toBe("x");
     must(await harness.goTo(12, 15));
     expect(strengthEvents(harness)).toHaveLength(1);
+    harness.close();
+  });
+
+  test("a boulder on a switch that was already pressed removes no Passage rock, so opened is false", async () => {
+    const { harness, run } = await openAt("VictoryRoad_1F", 11, 20, false);
+    learnStrength(run);
+    writeVar(run, VAR_MAP_SCENE_VICTORY_ROAD_1F, FLOOR_SWITCH_PRESSED);
+    expect(await pushToSwitchOf1F(harness)).toMatchObject({ status: "done", push: { stop: "switch", opened: false } });
     harness.close();
   });
 

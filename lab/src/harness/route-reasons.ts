@@ -1,4 +1,4 @@
-import { KIND } from "../cells";
+import { isBlocked, KIND } from "../cells";
 import { destinationNow, type FieldMove, type Obstacle } from "../game";
 import { type Atlas, type AtlasMap, atlasCells, blockedText, cellAt, elevationSplit, personName, seenIn } from "./atlas";
 import { allCells, type BlockOf, type Cell, type Destination, inside, MAX_ROUTE_MAPS, type MapSource, obstacleOnRoute, pastEdge, type Place, type RouteMap, type RoutePerson } from "./path";
@@ -25,7 +25,7 @@ export function noRouteReason(here: Place, destination: Destination, asked: Plac
   if (map?.dark && !seenIn(map)(asked)) return `you did not see (${asked.x}, ${asked.y}) of ${asked.map}: on a dark map, you walk only on the cells that you saw`;
   const kind = map && seenIn(map)(asked) ? cellAt(map, asked) : null;
   if (kind === KIND.water) return `(${asked.x}, ${asked.y}) of ${asked.map} is water. ${remedies.move("SURF")}`;
-  if (kind === KIND.blocked) return `(${asked.x}, ${asked.y}) is a blocked cell of ${asked.map}: nobody can stand there. Read its row and its column in the grid again, then choose an open cell`;
+  if (kind !== null && isBlocked(kind)) return `(${asked.x}, ${asked.y}) is a blocked cell of ${asked.map}: nobody can stand there. Read its row and its column in the grid again, then choose an open cell`;
   if (map?.dark) return `no way to ${at(asked)} on the cells that you saw: on a dark map, you walk only on these`;
   const parts = map && here.map === asked.map ? (noFootWayReason(map, here, asked) ?? elevationReason(map, here, asked)) : null;
   if (parts) return parts;

@@ -317,8 +317,12 @@ An object of the game that never moves by itself and that only a field move remo
 _Avoid_: person, tree (a tree of the map is a blocked metatile)
 
 **Switch**:
-A floor cell of a boulder puzzle. A boulder on it opens a way, for example a rock barrier of Victory Road. A step of the player on it does nothing.
+A floor cell of a boulder puzzle. A boulder on it opens a way, for example it removes a **Passage rock** of Victory Road. A step of the player on it does nothing.
 _Avoid_: button, the battle action `switch`
+
+**Passage rock**:
+A rock that the map scripts of Victory Road put across a passage, two cells high. A boulder on the **Switch** of the rock removes it, with the sound of a rock that breaks. No field move removes it, so it is not a **Fixed obstacle**. The script of Route 23 sets each **Passage rock** again at each entry. The walk prompt shows it as `x`, "a rock in the passage". The push result tells "You hear a rock break." only when the switch removes a rock.
+_Avoid_: barrier, rock barrier, the rock of ROCK SMASH
 
 **Area**:
 A town, a route or another place of the Town Map, with all its maps: the game gives each map one map section. For example, Viridian City has its streets, its Poké Mart and its Pokémon Center.

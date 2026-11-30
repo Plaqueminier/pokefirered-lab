@@ -1,7 +1,7 @@
 // Usage: bun run map [<map name>] [--save <file>] [--rom <name>]: see lab/README.md, "Print a map".
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { ELEVATION_SHIFT, KIND, LEDGE, SPIN, STOP, SWITCH, WALL } from "../cells";
+import { ELEVATION_SHIFT, KIND, LEDGE, PASSAGE_ROCK, SPIN, STOP, SWITCH, WALL } from "../cells";
 import type { MapActors, MapGrid, Warp } from "../game";
 import { errorText, Harness } from "../harness/harness";
 import { FIELD_MOVES, gridLines } from "../model/extract";
@@ -26,6 +26,7 @@ const LEGEND = [
   `${Object.values(SPIN).join("")} spin tile`,
   `${STOP} stop tile`,
   `${SWITCH} switch`,
+  `${PASSAGE_ROCK} rock in a passage`,
   ...Object.entries(FIELD_MOVES).flatMap(([move, { sign }]) => (move === "SURF" ? [] : [`${sign} ${move}`])),
   `${WARP} warp`,
   `${PERSON} person`,

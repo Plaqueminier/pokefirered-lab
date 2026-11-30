@@ -225,6 +225,7 @@ const SCREENS = [
       "`w` with “a walk crosses it with SURF” in the legend when the party can use SURF",
       "`b` with “push(x, y, direction) moves it” when the party can use STRENGTH",
       "`s` a switch when the Bag has HM04 or a Pokémon knows STRENGTH",
+      "`x` a rock in the passage, on a map where the player saw one",
       "on a map where two elevations of land touch: `:` the elevation with fewer cells, `=` stairs between two elevations",
       "when the party can use STRENGTH and the map has a boulder that the player saw: one line for `push`",
       "while a boulder of the map is not on its first cell: one line that tells how to return it there",
@@ -528,7 +529,23 @@ export function PromptPage() {
             "With no badge 5, a `goTo` to the water or past a water edge gives a reason that names the badge.",
         ],
         ["Fixed obstacle", "the cut tree, the rock of ROCK SMASH and the boulder of STRENGTH: not people. Their cell is blocked, and `goTo` never waits for them. A `goTo` that only a fixed obstacle stops is impossible at once, and the reason names the obstacle, its cell and the move, or the badge when a Pokémon of the party knows the move. When the Bag has the HM or a Pokémon knows the move, the grid shows their sign and the extract and the full Atlas list them with the move, with no target letter. Before that, they are # with no text. A cut tree or a rock that the party can remove (a Pokémon of the party knows the move, and the player has badge 2 for CUT or badge 6 for ROCK SMASH) is an open cell, in the Parts too: a walk through it, or A in front of it, uses the move, with no question and no text for the model. It returns when the player leaves the map. Water follows the same rule with SURF and badge 5: see the row SURF. A boulder stays a blocked cell, and its reason and its text name `push` when the party can push it: see the row STRENGTH."],
-        ["STRENGTH", "a Pokémon of the party knows STRENGTH, and the player has badge 4. Then the walk prompt lists `push <x> <y> <direction> [steps]` while the map has a boulder that the player saw, and the legend says “b a boulder: push(x, y, direction) moves it”. The model chooses each push: a route never pushes a boulder, because a push can close a way. The program starts STRENGTH with no question. A switch is `s` when the Bag has HM04 or a Pokémon knows STRENGTH. A boulder on it opens a way, and a hole tells that a boulder pushed into it falls to the floor below. The result tells the pushes, the cell of the boulder and why the push stopped. While a boulder of the map is not on its first cell, the walk prompt tells that a return to the map returns each boulder to its first cell. The Atlas shows a boulder at its cell now on the map of the player, and at its first cell on the other maps. A `goTo` past a boulder is impossible, and its reason names `push`, or badge 4 when it is missing; the list of Fixed obstacles has the same text."],
+        [
+          "STRENGTH",
+          "a Pokémon of the party knows STRENGTH, and the player has badge 4. " +
+            "Then the walk prompt lists `push <x> <y> <direction> [steps]` while the map has a boulder that the player saw. " +
+            "The legend says “b a boulder: push(x, y, direction) moves it”. " +
+            "The model chooses each push: a route never pushes a boulder, because a push can close a way. " +
+            "The program starts STRENGTH with no question. " +
+            "A switch is `s` when the Bag has HM04 or a Pokémon knows STRENGTH. " +
+            "A boulder on it opens a way, and a hole tells that a boulder pushed into it falls to the floor below. " +
+            "A Passage rock of Victory Road is `x`, “a rock in the passage”, and a boulder on its switch removes it. " +
+            "The result tells the pushes, the cell of the boulder and why the push stopped. " +
+            "When the script of the switch removes a rock, the result adds “You hear a rock break.”, as the sound of the game. " +
+            "While a boulder of the map is not on its first cell, a line of the walk prompt tells how to return it there. " +
+            "The line says that a return to the map returns each boulder to its first cell. " +
+            "The Atlas shows a boulder at its cell now on the map of the player, and at its first cell on the other maps. " +
+            "A `goTo` past a boulder is impossible, and its reason names `push`, or badge 4 when it is missing; the list of Fixed obstacles has the same text.",
+        ],
         [
           "FLY",
           "a Pokémon of the party knows FLY, and the player has badge 3. " +

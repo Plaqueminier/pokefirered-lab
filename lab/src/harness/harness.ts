@@ -4,7 +4,7 @@ import { isAbsolute, join } from "node:path";
 import { BICYCLE, type BagPocket, battleItems, depositableItems, holdableItems, sellableItems, type Stone, type Teachable, walkItems } from "../bag";
 import { type Battle, BattleWatch, type EnemyMon, enemyView, type MoveReach, struggles } from "../battle";
 import { type BattleSpeed, type BattleTurn, battleSpeed, type FightFacts, fightFacts } from "../battle-facts";
-import { DIRECTION_STEP, type Direction, KIND, OPPOSITE, SWITCH, withSurf } from "../cells";
+import { DIRECTION_STEP, type Direction, KIND, OPPOSITE, PASSAGE_ROCK, SWITCH, withSurf } from "../cells";
 import type { FlyDestination } from "../fly-destinations";
 import { type FieldMove, isDecisionPoint, type GameInterruption, type GameState, type MapActors, type MapGrid, type MapKind, LAST_MILESTONE, type Milestone, type Obstacle, type PlayerPosition, type SafariZone, type WaitingFor, walkRemoves } from "../game";
 import { type BoxMon, hasTakableItem, isHmMove, type PartyMon, sendableSlots } from "../party";
@@ -93,7 +93,9 @@ export type NoProgress = { stuck: number; since: number };
 
 export type Interruption = GameInterruption | "map";
 
-export type PushReport = { pushes: number; x: number; y: number; direction: Direction } & ({ stop: "steps" | "blocked" | "switch" | "interrupted" } | { stop: "hole"; into: string | null });
+// A switch push of a Run record before bot version 53 has no `opened`.
+type PushStop = { stop: "steps" | "blocked" | "interrupted" } | { stop: "switch"; opened?: boolean } | { stop: "hole"; into: string | null };
+export type PushReport = { pushes: number; x: number; y: number; direction: Direction } & PushStop;
 
 type PadTaken = { padTo?: Cell };
 
@@ -750,11 +752,18 @@ export class Harness {
     const boulder = () => boulders().find((o) => o.localId === seen.localId) ?? null;
     let at: Cell = seen;
     let pushes = 0;
-    const report = (stop: PushReport["stop"], into: string | null = null): PushReport => (stop === "hole" ? { pushes, x: at.x, y: at.y, direction, stop, into } : { pushes, x: at.x, y: at.y, direction, stop });
+    const rocks = (kinds: string) => [...kinds].filter((kind) => kind === PASSAGE_ROCK).length;
+    const rocksBefore = rocks(grid.kinds);
+    const rockRemoved = () => {
+      const now = game.grid();
+      if (!now) throw new Error("a push needs the overworld");
+      return rocks(now.kinds) < rocksBefore;
+    };
+    const report = (stop: PushStop): PushReport => ({ pushes, x: at.x, y: at.y, direction, ...stop });
     while (pushes < steps) {
       const walked = this.walkTo({ map, ...behind(at) }, false);
       if (walked.status !== "done") {
-        if (pushes > 0) return walked.status === "interrupted" ? { ...walked, push: report("interrupted") } : { status: "blocked", reason: walked.reason, push: report("interrupted") };
+        if (pushes > 0) return walked.status === "interrupted" ? { ...walked, push: report({ stop: "interrupted" }) } : { status: "blocked", reason: walked.reason, push: report({ stop: "interrupted" }) };
         if (walked.status !== "impossible") return walked;
         const { x, y } = behind(at);
         return { status: "impossible", reason: `no route to (${x}, ${y}), the cell ${OPPOSITE[direction]} of the boulder` };
@@ -764,12 +773,12 @@ export class Harness {
         pushes++;
         at = pushed.at ?? { x: at.x + dx, y: at.y + dy };
       }
-      if (pushed.result === "no move") return { status: "done", push: report("blocked") };
-      if (pushed.result !== "done") return { status: "interrupted", reason: pushed.result, push: report("interrupted") };
-      if (pushed.at === null) return { status: "done", push: report("hole", grid.warps.find((w) => w.x === at.x && w.y === at.y)?.to ?? null) };
-      if (kindAt(grid, at) === SWITCH) return { status: "done", push: report("switch") };
+      if (pushed.result === "no move") return { status: "done", push: report({ stop: "blocked" }) };
+      if (pushed.result !== "done") return { status: "interrupted", reason: pushed.result, push: report({ stop: "interrupted" }) };
+      if (pushed.at === null) return { status: "done", push: report({ stop: "hole", into: grid.warps.find((w) => w.x === at.x && w.y === at.y)?.to ?? null }) };
+      if (kindAt(grid, at) === SWITCH) return { status: "done", push: report({ stop: "switch", opened: rockRemoved() }) };
     }
-    return { status: "done", push: report("steps") };
+    return { status: "done", push: report({ stop: "steps" }) };
   }
 
   async readText(): Promise<TextResult> {

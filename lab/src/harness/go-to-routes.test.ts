@@ -1,14 +1,12 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { ROM_FILE } from "../run";
-import { openAt, overworld, PARTY_SAVE, setFlag, writeFlag, writeVar } from "./game-fixtures";
+import { FLOOR_SWITCH_PRESSED, openAt, overworld, PARTY_SAVE, setFlag, VAR_MAP_SCENE_VICTORY_ROAD_1F, writeFlag, writeVar } from "./game-fixtures";
 import { must } from "./harness";
 
 setDefaultTimeout(60_000);
 
 const FLAG_POKEMON_MANSION_SWITCH_STATE = 0x26c;
-const VAR_MAP_SCENE_VICTORY_ROAD_1F = 0x4064;
-const FLOOR_SWITCH_PRESSED = 100;
 
 describe.skipIf(!existsSync(ROM_FILE) || !existsSync(PARTY_SAVE))("the flags that the map scripts of a map read, for a route through the other maps", () => {
   test("in the Pokémon Mansion, with no change of the switch since the last step on 2F, a goTo with no route on these cells stays on 3F and gives the reason of that route", async () => {
@@ -31,7 +29,7 @@ describe.skipIf(!existsSync(ROM_FILE) || !existsSync(PARTY_SAVE))("the flags tha
     harness.close();
   });
 
-  test("on Victory Road, after a step on 1F with its switch pressed and an entry into Route 23, a goTo across 1F does not go through the barrier that Route 23 closed again", async () => {
+  test("on Victory Road, after a step on 1F with its switch pressed and an entry into Route 23, a goTo across 1F does not go through the Passage rock that Route 23 sets again", async () => {
     const { harness, run, warpTo } = await openAt("VictoryRoad_1F", 11, 19, false);
     writeVar(run, VAR_MAP_SCENE_VICTORY_ROAD_1F, FLOOR_SWITCH_PRESSED);
     warpTo({ map: "VictoryRoad_2F", x: 2, y: 9 });

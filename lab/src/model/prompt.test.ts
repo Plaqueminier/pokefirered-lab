@@ -809,6 +809,7 @@ describe("STRENGTH", () => {
     const pushed = (push: NonNullable<ActionEntry["result"]["push"]>, status: "done" | "interrupted" = "done") => [call("push 2 0 south 3"), played({ name: "push", x: 2, y: 0, direction: "south", steps: 3 }, { ...(status === "done" ? { status } : { status, reason: "battle" }), push, frames: 90 })];
     expect(tries(pushed({ pushes: 3, x: 2, y: 3, direction: "south", stop: "steps" }), 0)).toEqual(["- push(2, 0, south, 3) ×1: done, 3 pushes: the boulder is at (2, 3)"]);
     expect(tries(pushed({ pushes: 1, x: 2, y: 1, direction: "south", stop: "switch" }), 0)).toEqual(["- push(2, 0, south, 3) ×1: done, 1 push: the boulder is at (2, 1), on a switch"]);
+    expect(tries(pushed({ pushes: 1, x: 2, y: 1, direction: "south", stop: "switch", opened: true }), 0)).toEqual(["- push(2, 0, south, 3) ×1: done, 1 push: the boulder is at (2, 1), on a switch. You hear a rock break."]);
     expect(tries(pushed({ pushes: 0, x: 2, y: 0, direction: "south", stop: "blocked" }), 0)).toEqual(["- push(2, 0, south, 3) ×1: done, 0 pushes: the boulder cannot move to the south: (2, 1) is blocked"]);
     expect(tries(pushed({ pushes: 1, x: 2, y: 1, direction: "south", stop: "hole", into: "VictoryRoad_2F" }), 0)).toEqual(["- push(2, 0, south, 3) ×1: done, 1 push: the boulder fell through the hole at (2, 1) to VictoryRoad_2F"]);
     expect(tries(pushed({ pushes: 2, x: 2, y: 2, direction: "south", stop: "interrupted" }, "interrupted"), 0)).toEqual(["- push(2, 0, south, 3) ×1: interrupted (battle), 2 pushes: the boulder is at (2, 2)"]);

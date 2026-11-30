@@ -208,7 +208,7 @@ function pushText(push: PushReport): string {
     case "hole":
       return `${count}: the boulder fell through the hole at (${x}, ${y})${push.into ? ` to ${push.into}` : ""}`;
     case "switch":
-      return `${count}: the boulder is at (${x}, ${y}), on a switch`;
+      return `${count}: the boulder is at (${x}, ${y}), on a switch${push.opened ? ". You hear a rock break." : ""}`;
     default:
       return `${count}: the boulder is at (${x}, ${y})`;
   }

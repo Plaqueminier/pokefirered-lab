@@ -1,7 +1,7 @@
 // FireRed-specific reads: what the Viewer and the Harness see. The addresses and the C layouts come
 // from the debug info; the byte layouts of script data and of text come from the decomp sources.
 import { join } from "node:path";
-import { DIRECTION_STEP, type Direction, ELEVATION_SHIFT, KIND, LEDGE, SHORE_ELEVATION, SPIN, STOP, SWITCH, WALL } from "./cells";
+import { DIRECTION_STEP, type Direction, ELEVATION_SHIFT, isBlocked, KIND, LEDGE, PASSAGE_ROCK, SHORE_ELEVATION, SPIN, STOP, SWITCH, WALL } from "./cells";
 import { type BagMenu, type BagPlace, type BagPocket, bagMenu, bagQuantity, type BerryPouchMenu, berryPouchMenu, findInBag, itemSceneRuns, readBag, readStones, readTeachables, type Stone, type Teachable, tmCaseItemMenu, tmCaseRow } from "./bag";
 import {
   arenaWaitsForA,
@@ -81,6 +81,8 @@ const MB_JUMP: Record<number, string> = { 0x38: LEDGE.east, 0x39: LEDGE.west, 0x
 const MB_SPIN: Record<number, string> = { 0x54: SPIN.east, 0x55: SPIN.west, 0x56: SPIN.north, 0x57: SPIN.south };
 const MB_STOP_SPINNING = 0x58;
 const MB_STRENGTH_BUTTON = 0x20;
+// METATILE_Cave_RockBarrier_Top and _Bottom of gTileset_Cave: only the setmetatile of the Victory Road map scripts puts them.
+const PASSAGE_ROCK_METATILES = new Set([0x307, 0x317]);
 // GetInteractedMetatileScript runs EventScript_PC when the player faces this metatile, from any side.
 const MB_PC = 0x83;
 const MB_STRONG_WATER = new Set([0x11, 0x50, 0x51, 0x52, 0x53]);
@@ -1139,6 +1141,7 @@ export class Game {
     const primary = this.attributes(layout.field("primaryTileset"), NUM_METATILES_IN_PRIMARY);
     const secondary = this.attributes(layout.field("secondaryTileset"), 1024 - NUM_METATILES_IN_PRIMARY);
     const surfable = this.mem.global("sBehaviorSurfable");
+    const cave = layout.field("secondaryTileset").pointer() === this.mem.global("gTileset_Cave").addr;
 
     let kinds = "";
     const blocks: number[] = [];
@@ -1155,7 +1158,8 @@ export class Game {
       // Ledge metatiles have the collision bit set; the game checks the jump before the collision.
       kinds +=
         MB_JUMP[behavior] ??
-        (block === 0x03ff || block & 0x0c00 ? KIND.blocked
+        (cave && PASSAGE_ROCK_METATILES.has(metatile) ? PASSAGE_ROCK
+        : block === 0x03ff || block & 0x0c00 ? KIND.blocked
         : MB_WALL[behavior] ? MB_WALL[behavior]
         : MB_SPIN[behavior] ? MB_SPIN[behavior]
         : behavior === MB_STOP_SPINNING ? STOP
@@ -1343,7 +1347,7 @@ export class Game {
         const directions = trainerType === TRAINER_TYPE_NORMAL ? (facing ? [facing] : []) : [1, 2, 3, 4];
         const sight: [number, number][] = [];
         const onWater = kindAt(x, y) === KIND.water;
-        const sees = (kind: string) => kind !== KIND.blocked && (kind === KIND.water) === onWater;
+        const sees = (kind: string) => !isBlocked(kind) && (kind === KIND.water) === onWater;
         if (!defeated) {
           for (const dir of directions) {
             const [dx, dy] = DIRECTION_STEP[DIRECTION_OF_DIR[dir]];

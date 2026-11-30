@@ -7,6 +7,8 @@ import { Harness } from "./harness";
 export const PARTY_SAVE = join(SAVES_DIR, "test-party.sav");
 export const PALLET_DOOR = { x: 6, y: 7 };
 export const VARS_START = 0x4000;
+export const VAR_MAP_SCENE_VICTORY_ROAD_1F = 0x4064;
+export const FLOOR_SWITCH_PRESSED = 100;
 
 export type WarpTo = { map: string; x: number; y: number };
 
