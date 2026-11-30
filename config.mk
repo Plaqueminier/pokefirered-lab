@@ -18,7 +18,7 @@ ifeq (compare,$(MAKECMDGOALS))
   COMPARE := 1
 endif
 
-# Builds the lab ROM: same gameplay, plus test and observation aids (see CONTEXT.md)
+# Builds the lab ROM: same gameplay, plus test and observation aids (see GLOSSARY.md)
 LAB           ?= 0
 ifeq (lab,$(MAKECMDGOALS))
   MODERN := 1

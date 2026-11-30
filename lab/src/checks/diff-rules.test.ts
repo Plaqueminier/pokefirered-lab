@@ -5,8 +5,8 @@ const rules = (file: string, text: string) => findings([{ file, line: 1, text }]
 
 test("a sentence of a doc has 25 words at most", () => {
   const long = Array.from({ length: 26 }, (_, i) => `word${i}`).join(" ");
-  expect(rules("CONTEXT.md", `${long}.`)).toEqual(["STE: sentence of more than 25 words"]);
-  expect(rules("CONTEXT.md", "A short sentence. Another short one.")).toEqual([]);
+  expect(rules("GLOSSARY.md", `${long}.`)).toEqual(["STE: sentence of more than 25 words"]);
+  expect(rules("GLOSSARY.md", "A short sentence. Another short one.")).toEqual([]);
   expect(rules("lab/src/game.ts", `// ${long}.`)).toEqual([]);
 });
 
@@ -22,7 +22,7 @@ test("a doc has no phrasal verb, also with a pronoun between the verb and the pa
   expect(rules("lab/viewer/doc-model.tsx", "<p>The program turns this off.</p>")).toEqual(["STE: phrasal verb"]);
   expect(rules("lab/HISTORY.md", "Each step rounds down.")).toEqual(["STE: phrasal verb"]);
   expect(rules("lab/HISTORY.md", "The model returns to the map.")).toEqual([]);
-  expect(rules("CONTEXT.md", "An Evolution plays its own Runs out of this limit.")).toEqual([]);
+  expect(rules("GLOSSARY.md", "An Evolution plays its own Runs out of this limit.")).toEqual([]);
 });
 
 test("a line of the Doc tab has 500 characters at most", () => {
@@ -44,9 +44,9 @@ test("a test makes no fake with `as unknown as`", () => {
 });
 
 test("the added lines of a diff keep their file and their line number", () => {
-  const diff = ["diff --git a/CONTEXT.md b/CONTEXT.md", "--- a/CONTEXT.md", "+++ b/CONTEXT.md", "@@ -10,0 +11,2 @@", "+one", "+two", "+++ /dev/null", "@@ -1 +0,0 @@", "-gone"].join("\n");
+  const diff = ["diff --git a/GLOSSARY.md b/GLOSSARY.md", "--- a/GLOSSARY.md", "+++ b/GLOSSARY.md", "@@ -10,0 +11,2 @@", "+one", "+two", "+++ /dev/null", "@@ -1 +0,0 @@", "-gone"].join("\n");
   expect(addedLines(diff)).toEqual([
-    { file: "CONTEXT.md", line: 11, text: "one" },
-    { file: "CONTEXT.md", line: 12, text: "two" },
+    { file: "GLOSSARY.md", line: 11, text: "one" },
+    { file: "GLOSSARY.md", line: 12, text: "two" },
   ]);
 });

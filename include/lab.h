@@ -1,7 +1,7 @@
 #ifndef GUARD_LAB_H
 #define GUARD_LAB_H
 
-// Lab build only (make lab). See CONTEXT.md.
+// Lab build only (make lab). See GLOSSARY.md.
 #if LAB
 extern const volatile u16 gLabRngSeed;
 

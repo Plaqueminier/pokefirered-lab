@@ -2,7 +2,7 @@
 
 The harness runs the **Lab build** in libmgba from Bun. A **Bot** plays the game through **Macro-actions**. The **Viewer** shows the **Runs** in the browser: several in its **Grid**, and one in detail.
 
-- Terms: `../CONTEXT.md`. Decisions: `../docs/adr/`. Steps of the lab: `HISTORY.md`.
+- Terms: `../GLOSSARY.md`. Decisions: `../docs/adr/`. Steps of the lab: `HISTORY.md`.
 - What the harness can do now: the Doc tab of the Viewer.
 
 ## Requirements

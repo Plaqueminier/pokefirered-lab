@@ -58,7 +58,7 @@ export function LoopPage() {
 export function PrinciplePage() {
   return (
     <Page
-      lead="The words of the lab, each with one meaning (CONTEXT.md)."
+      lead="The words of the lab, each with one meaning (GLOSSARY.md)."
       details={[
         ["Run", "an emulator that plays from the Starting save, or from a copy with the names of its character."],
         ["Bot", "decides what to do, and acts only through the Harness."],

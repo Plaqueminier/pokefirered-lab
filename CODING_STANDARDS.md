@@ -15,10 +15,10 @@ A change to one of these parts updates its docs in the same diff:
 | Change | Docs to update |
 | --- | --- |
 | `observe()`, a Macro-action, a Raw input | the Doc tab (`lab/viewer/doc-harness.tsx`, the page "The loop" in `lab/viewer/doc-overview.tsx`, and the loop diagram in `lab/viewer/doc-diagrams.tsx`) |
-| The Atlas | `CONTEXT.md` (term **Atlas**), the Doc tab (pages "Principle", "Macro-actions", "Run record", "Prompt and actions" and "Stuck, reflection and review") |
+| The Atlas | `GLOSSARY.md` (term **Atlas**), the Doc tab (pages "Principle", "Macro-actions", "Run record", "Prompt and actions" and "Stuck, reflection and review") |
 | A prompt of the model bot, its actions or its version | the Doc tab (`lab/viewer/doc-model.tsx`, pages "Bots", "Prompt and actions", "Stuck, reflection and review" and "Memory tree"; the pages "The loop", "Milestones" and "End of a Run"; the two diagrams in `lab/viewer/doc-diagrams.tsx`), `lab/HISTORY.md`, the version in `lab/README.md` |
 | A command, an option, a setup step or a folder of `lab/` | `lab/README.md` |
-| A term of the domain | `CONTEXT.md` |
+| A term of the domain | `GLOSSARY.md` |
 | An export of `lab/src` that `lab/video` uses | `lab/video` (a separate repo: see `AGENTS.md`) |
 
 Each sentence of these docs must stay true after the diff. A sentence that describes the old behaviour is a finding.
@@ -29,7 +29,7 @@ The version of the model bot is `BOT_VERSION` in `lab/src/model/opening.ts`. The
 
 ## The docs use Simplified Technical English
 
-The docs, the comments and the commit messages use ASD-STE100: one meaning for each word, the terms of `CONTEXT.md`, active voice, and short sentences (25 words at most). A verb has no particle: `return`, not `go back`; `continue`, not `go on`; `stop`, not `turn off`. A list of more than 3 items goes in a Markdown list or a table, not in one long sentence. `bun run rules` finds the long sentences and the phrasal verbs of the new lines. The reviewer finds the rest: a word with two meanings, a passive verb, or a term that `CONTEXT.md` tells you to avoid.
+The docs, the comments and the commit messages use ASD-STE100: one meaning for each word, the terms of `GLOSSARY.md`, active voice, and short sentences (25 words at most). A verb has no particle: `return`, not `go back`; `continue`, not `go on`; `stop`, not `turn off`. A list of more than 3 items goes in a Markdown list or a table, not in one long sentence. `bun run rules` finds the long sentences and the phrasal verbs of the new lines. The reviewer finds the rest: a word with two meanings, a passive verb, or a term that `GLOSSARY.md` tells you to avoid.
 
 ## The Viewer uses its design system
 

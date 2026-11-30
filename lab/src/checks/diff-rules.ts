@@ -74,7 +74,7 @@ const sentencesOf = (prose: string) => prose.split(/(?<=[.!?:;])\s+/).filter((se
 const wordsOf = (sentence: string) => sentence.match(/[\p{L}\p{N}'’-]+/gu) ?? [];
 
 const isDoc = (file: string) =>
-  /^(CONTEXT|CODING_STANDARDS|AGENTS|CLAUDE)\.md$/.test(file) || /^docs\/(adr|agents)\/.*\.md$/.test(file) || /^lab\/(README|HISTORY)\.md$/.test(file) || /^lab\/viewer\/doc-[^/]*\.tsx$/.test(file);
+  /^(GLOSSARY|CODING_STANDARDS|AGENTS|CLAUDE)\.md$/.test(file) || /^docs\/(adr|agents)\/.*\.md$/.test(file) || /^lab\/(README|HISTORY)\.md$/.test(file) || /^lab\/viewer\/doc-[^/]*\.tsx$/.test(file);
 const isViewer = (file: string) => /^lab\/viewer\/.*\.tsx?$/.test(file) && !file.endsWith(".test.ts");
 // The test of these rules holds examples of each finding.
 const isTest = (file: string) => /\.test\.tsx?$/.test(file) && !file.endsWith("checks/diff-rules.test.ts");
