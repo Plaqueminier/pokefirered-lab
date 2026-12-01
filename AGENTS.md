@@ -50,6 +50,7 @@ Each scene must play smoothly at 60 fps in the Player of the Studio and of the E
 
 ## Tools
 
+- To read a Run record, use `bun run runs` in `lab/`, not a script of your own: see `docs/agents/read-a-run.md`. It tells if Run N is blocked, its badges and the events of a Day.
 - The shell is zsh: a glob with no match is an error. Quote a glob in an argument: `--include='*.ts'`.
 - macOS: `sed` has no `\b`, and `grep` is ugrep. `bash` is 3.2, with no `mapfile`. Use `cat -et`, not `cat -A`.
 - Use `perl -pi -e` for a regex edit of code. Write `${1}` before a digit: `$116` is group 116. Edit a doc with the Edit tool.

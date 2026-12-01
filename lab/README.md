@@ -182,6 +182,24 @@ bun run map [<map name>] [--save <file>] [--rom <name>]
 
 The map name is the name of the folder in `data/maps/`, for example `Route4` or `VictoryRoad_1F`. With no name, the command prints the map of the player. The command boots the save (`saves/start.sav` by default) to the first walk: the flags of the save tell which people and obstacles the map has. The map of the player has the cells of the game now, after its map scripts. Another map has the cells of the ROM. For a name that does not exist, the command gives the map names that contain it.
 
+## Read a Run record
+
+`bun run runs` reads the **Run records** of `runs/` and prints their facts as text. It changes no record.
+
+```
+bun run runs list
+bun run runs show <id> [--decisions <n>]
+bun run runs events <id> [--type <types>] [--from <Milestone | frame>] [--to <Milestone | frame>] [--last <n>]
+bun run runs grep <id> <regex> [--field <fields>]
+```
+
+- `list` gives one line for each record: the player, the version, the last **Milestone**, the game time, the whiteouts, the file, and the end of each part.
+- `show` tells whether a **Run** is blocked, and where. It gives the parts, the **Milestones**, the whiteouts, the stuck stretches, the maps and the last **Model calls**.
+- `events` gives one line for each event, for example `--type milestone,battle,whiteout --from badge-2 --to badge-3`.
+- `grep` finds a regex in the fields of the decisions, `reason`, `note` and `say` by default.
+
+The first read of a record parses the whole file. The command keeps the record with no prompt in `.cache/runs/`, so the next commands are fast. The file holds the parts that ended: the part that plays now is only in the **Viewer**. The details and the shape of a record are in `../docs/agents/read-a-run.md`.
+
 ## Make a Race
 
 A **Race** plays many **Run records** on a map of Kanto, in the Race tab of the Viewer. It needs the track and the State track of each record, and a record below format 3 does not have them.
