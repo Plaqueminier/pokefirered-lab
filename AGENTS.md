@@ -28,15 +28,15 @@ In this repo, commit your work, and never push or open a pull request. This rule
 
 Work in a worktree, unless the user asks for a change on master. The Viewer of the user runs from the main checkout, often with an Evolution, and a restart stops that Evolution: do not restart it, and do not build in the main checkout.
 
-- First, at the root of the worktree: `./worktree_setup.sh`. It copies the ROMs, the built tools, `lab/saves` and `lab/node_modules`. Without the ROM, `bun run test` fails on `rom-files.test.ts`.
+- First, at the root of the worktree: `./worktree_setup.sh`. It moves the branch to local master, because EnterWorktree starts from origin/master. It copies the ROMs, the built tools, `lab/saves` and `lab/node_modules`. Without the ROM, `bun run test` fails on `rom-files.test.ts`.
 - Build: `PATH=/opt/homebrew/bin:$PATH DEVKITARM=/opt/devkitpro/devkitARM make lab -j8` (about 1 min).
 - Your own Viewer: `LAB_PORT=8767 bun run viewer` in `lab/`, or another free port. The Viewer of the user uses 8766.
-- The worktree guard refuses a heredoc, `git -C`, `cd … && git`, a loop around git, and a command that has the word git in a path (`.gitignore`). Write files with the Write and Edit tools. Run each git command alone, from the root of the worktree.
+- The worktree guard refuses a heredoc, `git -C`, `cd … && git`, a loop around git, and a command that has the word git in a path (`.gitignore`). It also refuses `python3 - <<EOF` and a heredoc that writes to the scratchpad. Write each file, also a scratch script, with the Write tool, then run it by its path. Run each git command alone, from the root of the worktree.
 - Give absolute paths to each command that writes a file. The shell can return to the main checkout between two calls, and a relative path then changes the files of the user.
 
 ## Checks
 
-In `lab/`: `bun run check` (lint, knip, typecheck and `bun run rules`), then `bun test ./<path>` for the files that you change (with `./`, else Bun reads a filter). Run `bun run test` (the whole suite, about 2 min) once at the end, in the background. Run each check as its own command, so no output hides an error.
+In `lab/`: `bun run check` (lint, knip, typecheck and `bun run rules`), then `bun test ./<path>` for the files that you change (with `./`, else Bun reads a filter). Run `bun run test` (the whole suite, 3 to 6 min) once at the end, in the background. When an emulator test exceeds its 60 s timeout in the suite, run its file again alone. Run each check as its own command, so no output hides an error.
 
 ## lab/video
 
@@ -50,5 +50,7 @@ Each scene must play smoothly at 60 fps in the Player of the Studio and of the E
 
 ## Tools
 
-- macOS: `sed` has no `\b`, and `grep` is ugrep. Use `perl -pi -e` for a regex edit.
+- The shell is zsh: a glob with no match is an error. Quote a glob in an argument: `--include='*.ts'`.
+- macOS: `sed` has no `\b`, and `grep` is ugrep. `bash` is 3.2, with no `mapfile`. Use `cat -et`, not `cat -A`.
+- Use `perl -pi -e` for a regex edit of code. Write `${1}` before a digit: `$116` is group 116. Edit a doc with the Edit tool.
 - Python has no PIL, and there is no ImageMagick. ffmpeg has no `drawtext`.

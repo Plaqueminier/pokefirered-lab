@@ -10,6 +10,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`. Close an issue when its commit is on master, with the hash in the comment. `/commit-on-master` does it. A done issue does not stay open until a push.
+- **Delete**: "delete" or "supprime" an issue means close it. Never run `gh issue delete`: it removes the issue and its spec, and nobody can restore them.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 

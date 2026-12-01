@@ -13,6 +13,15 @@ if [ "$HERE" = "$MAIN" ]; then
   exit 1
 fi
 
+# EnterWorktree starts from origin/master. Nobody pushes, so local master is often ahead.
+if ! git merge-base --is-ancestor master HEAD; then
+  if git merge --ff-only --quiet master; then
+    echo "Moved the branch to local master."
+  else
+    echo "The branch does not contain local master. Merge master into it before you work." >&2
+  fi
+fi
+
 # cp -c clones the file on APFS. -n keeps a file that the worktree already has.
 copy() { cp -c -n "$1" "$2" 2>/dev/null || cp -n "$1" "$2"; }
 
