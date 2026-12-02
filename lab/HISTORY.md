@@ -801,3 +801,11 @@ The steps of the lab, in order. Each step gives what we added, and what a Run ta
     - The sound of the switch. When a push puts a boulder on a switch and the script of the switch removes a rock, `opened` of the push result is true. The last decisions then say "on a switch. You hear a rock break." A switch that is already pressed removes no rock and plays no sound, so `opened` is false. The Harness counts the `x` cells of the map before and after the push. The switch pushes of a Run record before version 53 have no `opened`, so an Extended Run shows no sound for them.
 
     - The prompt does not tell why a rock returns, and it gives no coordinates of a rock. The model sees the rock disappear and return, and it must find the cause.
+
+109. A part of Run 00068 ended with "DataCloneError: The object can not be cloned", after about 80 minutes of game time. The Run worker sends each message to the server with `postMessage`. Bun cannot clone some values, for example a function, a symbol, a Promise or a Proxy. The failed post ended the part, and the catch of the worker then sent "end" with no record. So the part and its tokens were lost. The value was not in the saved record of the part before it, and we did not find it. Now, when a post fails with a DataCloneError:
+
+    - The worker sends a copy with no value that Bun cannot clone. The parts of the message that clone stay as they are.
+    - It writes the path and the kind of each removed value to the output of the Viewer, one time for each list of paths. An example of a line: `message.state.answer ([object Promise])`.
+    - When the copy also fails, the worker skips a screen, a state, an inventory or events message: the record at the end has all the events. For "end", it tries again with no Checkpoint. Then it sends "end" with an error that names the failure.
+
+    So the part continues, the record of the part stays, and the next failure names the value.

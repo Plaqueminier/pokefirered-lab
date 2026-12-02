@@ -1,3 +1,4 @@
+import { serialize } from "bun:jsc";
 import { LAST_MILESTONE } from "../game";
 import { InventoryHistory, type InventorySnapshot } from "../inventory";
 import { Run } from "../run";
@@ -9,8 +10,80 @@ import { extendedRecord, parentRecord, type RunEvent, type RunRecord } from "./r
 
 declare const self: Worker;
 
+// Bun cannot clone some values (DataCloneError): a function, a symbol, a Promise, a WeakMap or a Proxy, for example.
+// Before, a post that failed ended the part, and the "end" message then had no record.
 function post(message: WorkerMessage): void {
-  self.postMessage(message);
+  try {
+    self.postMessage(message);
+  } catch (e) {
+    if (!(e instanceof Error) || e.name !== "DataCloneError") throw e;
+    postCopy(message);
+  }
+}
+
+const logged = new Set<string>();
+
+function postCopy(message: WorkerMessage): void {
+  let named = "";
+  try {
+    const { copy, dropped } = withoutUnclonable(message);
+    named = dropped.join(", ");
+    if (!logged.has(named)) console.error(`the Run worker dropped the values that it cannot clone: ${named}`);
+    logged.add(named);
+    self.postMessage(copy);
+  } catch (e) {
+    // A screen, a state, an inventory or events only feed the view: the record at the end has all the events.
+    if (message.type !== "end") return console.error(`the Run worker did not post a message "${message.type}": ${e}`);
+    if (message.checkpoint) return postCopy({ ...message, checkpoint: null });
+    self.postMessage({ type: "end", record: null, error: `the message "end" does not clone (${e}); the values dropped: ${named || "none"}`, checkpoint: null } satisfies WorkerMessage);
+  }
+}
+
+/** A copy of the message with no value that Bun cannot clone, and the path of each value that it removed. */
+export function withoutUnclonable(message: object): { copy: unknown; dropped: string[] } {
+  const dropped: string[] = [];
+  return { copy: copyOf(message, "message", dropped, new WeakSet(), false), dropped };
+}
+
+function clones(value: object): boolean {
+  try {
+    serialize(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function drop(path: string, why: string, dropped: string[]): undefined {
+  dropped.push(`${path} (${why})`);
+  return undefined;
+}
+
+// `probe` is false only for the message: its post failed already.
+function copyOf(value: unknown, path: string, dropped: string[], ancestors: WeakSet<object>, probe: boolean): unknown {
+  if (typeof value === "function" || typeof value === "symbol") return drop(path, typeof value, dropped);
+  if (value === null || typeof value !== "object" || (probe && clones(value))) return value;
+  const kind = Object.prototype.toString.call(value);
+  if (ancestors.has(value)) return drop(path, "cycle", dropped);
+  if (ArrayBuffer.isView(value) || value instanceof Map || value instanceof Set) return drop(path, kind, dropped);
+  ancestors.add(value);
+  const before = dropped.length;
+  const copy = Array.isArray(value)
+    ? value.map((item, i) => copyOf(item, `${path}[${i}]`, dropped, ancestors, true))
+    : Object.fromEntries(
+        Object.entries(value).flatMap(([key, item]): [string, unknown][] => {
+          const kept = copyOf(item, `${path}.${key}`, dropped, ancestors, true);
+          return typeof item === "function" || typeof item === "symbol" ? [] : [[key, kept]];
+        }),
+      );
+  ancestors.delete(value);
+  if (dropped.length > before || !probe) return copy;
+  // No part of the value fails the clone, so the value itself fails it: a Promise or a Proxy, for example.
+  if (Array.isArray(value)) {
+    dropped.push(`${path} (a property of the array that is not an item)`);
+    return copy;
+  }
+  return drop(path, kind, dropped);
 }
 
 class ViewPoster {
