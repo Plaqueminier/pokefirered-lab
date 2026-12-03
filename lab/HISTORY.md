@@ -809,3 +809,14 @@ The steps of the lab, in order. Each step gives what we added, and what a Run ta
     - When the copy also fails, the worker skips a screen, a state, an inventory or events message: the record at the end has all the events. For "end", it tries again with no Checkpoint. Then it sends "end" with an error that names the failure.
 
     So the part continues, the record of the part stays, and the next failure names the value.
+
+## 55. A Coach with the model of the player (2026-12-03)
+
+110. The model bot goes to version 54: the Coach can have the AI model of the Run. Before, the program removed such a Coach with no message. So a Run with the same model in the two fields had no Coach advice and no lines of the Coach in a battle. What version 54 changes:
+
+    - A Run with the same model id for the player and the Coach keeps the Coach. An empty Coach field still gives a Run with no Coach.
+    - The texts for this pair name a "player model", not a "smaller model". They tell the Coach that the player model is the same AI model, and that it can forget the plan. They tell the player that the Coach is the same AI model.
+    - The texts for two different models do not change.
+    - The label names the model two times, for example `claude-opus-5-5 + coach claude-opus-5-5`, so the Run is not the same player as its model alone.
+
+    No Run played this version when this change was made. The first check is one model with itself as the Coach against the same model alone.

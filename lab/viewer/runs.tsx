@@ -248,7 +248,7 @@ function NewRunForm({ parent, parentBot, bots, providers, places, send, startFro
             <Field label="Thinking" hint="For the Character, Reflection and Review turns. With a Coach: for all the calls of the Coach.">
               <Select options={LEVEL_OPTIONS} value={thinking} onChange={setThinking} />
             </Field>
-            <Field label="Coach" hint="Empty: no Coach. A model of the same provider for the Character, Reflection and Review turns, the summaries and the move to forget.">
+            <Field label="Coach" hint="Empty: no Coach. A model of the same provider for the Character, Reflection and Review turns, the summaries and the move to forget. It can be the model of the Run.">
               <Input value={coach} placeholder="no Coach" autocomplete="off" onInput={(event) => setCoach(event.currentTarget.value)} />
             </Field>
             <Field label="Starter" hint="free: the character of the model chooses.">

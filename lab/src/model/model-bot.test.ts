@@ -361,8 +361,24 @@ describe.skipIf(!ready)("model bot", () => {
       expect(harness.record().header.bot.model?.coach).toEqual({ id: "big" });
     });
 
-    test("the Coach writes the summaries of the Memory tree, and a Coach with the model of the player is no Coach", async () => {
-      const summaries = async (coach: string) => {
+    test("a Coach with the model of the player plays the same turns, and no prompt names a smaller or a bigger model", async () => {
+      const harness = await Harness.open();
+      const { asks, connect } = coached("Catch a second Pokémon.");
+      await harness.play(modelBot({ id: "small", thinking: "high", coach: { id: "small" }, costLimit: 2 * COST - COST / 2 }, connect));
+      expect(asks).toEqual([
+        { model: "small", format: "character", reasoning: "high", advice: true },
+        { model: "small", format: "decision", reasoning: undefined, advice: false },
+      ]);
+      const [first, second] = modelEvents(harness);
+      expect(first.prompt.system).toStartWith("You are the Coach of a player model that plays Pokémon FireRed.");
+      expect(first.prompt.user).toContain("- A player model plays the next decisions, about 20, until your next turn.");
+      expect(second.prompt.system).toContain("A Coach, the same AI model as you, plays the character, reflection and review turns");
+      expect(second.prompt.user).toContain("- Team (character turn, 0 decisions ago): Catch a second Pokémon. small");
+      for (const { prompt } of [first, second]) expect(`${prompt.system}\n${prompt.user}`).not.toMatch(/smaller model|bigger model/);
+    });
+
+    test("the Coach writes the summaries of the Memory tree at the thinking level, also with the model of the player, and a Run with no Coach gets no advice", async () => {
+      const summaries = async (coach?: string) => {
         const notes = noteTaker("goTo 8 6");
         const harness = await Harness.open();
         const { asks, connect } = coached("", () => notes.client);
@@ -372,7 +388,11 @@ describe.skipIf(!ready)("model bot", () => {
       const withCoach = await summaries("big");
       expect(withCoach.events[0]).toMatchObject({ model: "big" });
       expect(withCoach.asks.find((ask) => ask.format === "summary")).toMatchObject({ model: "big", reasoning: "medium" });
-      const alone = await summaries("small");
+      const same = await summaries("small");
+      expect(same.events[0]).toMatchObject({ model: "small" });
+      expect(same.asks.find((ask) => ask.format === "summary")).toMatchObject({ model: "small", reasoning: "medium" });
+      const alone = await summaries();
+      expect(alone.asks.find((ask) => ask.format === "summary")).toMatchObject({ model: "small", reasoning: undefined });
       expect(new Set(alone.asks.map((ask) => ask.model))).toEqual(new Set(["small"]));
       expect(alone.asks.some((ask) => ask.advice)).toBe(false);
     });

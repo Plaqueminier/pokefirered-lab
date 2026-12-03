@@ -17,23 +17,40 @@ const PART_RULES: Record<(typeof ADVICE_PARTS)[number], string> = {
   battles: "which moves to use against which foes, when to use an item, for example a PP item when the PP are low, and when to switch, run or go back to a Pokémon Center",
 };
 
-export const ADVICE_REQUEST = [
-  `- A smaller model plays the next decisions, about 20, until your next turn. It reads your advice at each of these decisions, not only at the first one, so write what stays useful for all of them.`,
-  "- Tell only about the place where it is now and the next place on its way: not a place that it left, and not a place after the next town.",
-  '- After a step that ends, such as a heal, write the next step: "Heal at the Pokémon Center, then go north to the forest". Under your last advice, the program tells what happened since: write your new advice from these facts.',
-  `- Write in "advice" what it must do, in 4 parts of one or two short sentences. At most ${MAX_ADVICE_PART} characters for each part: the program removes the sentences after this limit. An empty part keeps your last advice for this part:`,
-  ...ADVICE_PARTS.map((part) => `  - "${part}": ${PART_RULES[part]}.`),
-  '- Write in "catchNew" and "train" what the program checks in each battle. Write them again at each of your turns: they replace the last ones, also when they are empty.',
-  '  - "catchNew": true when the team needs a new species now and the Bag has Poké Balls. In each wild battle against a species that the party and the PC do not have, the program then tells the smaller model that you want a new species. false when the team does not need one now.',
-  `  - "train": the Pokémon of the party to train now, by nickname, each with the level to reach, ${MAX_TRAINED} at most, or an empty list. In each battle, while a Pokémon is under its level and did not fight the foe of the moment, the program tells the smaller model that you want it trained.`,
-];
+type PairWords = { player: string; coachName: string; playerFact: string };
 
-export const COACH_INTRO =
-  "You are the Coach of a smaller model that plays Pokémon FireRed. You play the character, reflection and review turns, the summaries of the Memory tree and the choice of a move to forget; the smaller model plays all the other decisions. At your character, reflection and review turns, you write a Coach advice, and the smaller model reads your last advice at each decision. A program plays the actions in the game, and the game is frozen while you think. Below, \"you\" is the trainer that you and the smaller model play together.";
-export const COACH_DUTY =
-  "The smaller model follows your advice to the letter, but it does not plan: by itself it rarely catches a Pokémon, trains a weak Pokémon, buys items or changes its team. A team of one strong Pokémon loses to the rival and to a Gym Leader with a type advantage, and with no POTION or ANTIDOTE a long walk can end in a whiteout. So your advice tells it what to do with the team, the shopping, the way forward and the battles. A weak Pokémon that stays at the back of the party does not help: tell the smaller model how to train it, or to put it in a box. Do not send it to look for one exact Pokémon in one place from what you think you know of the game: what you remember can be wrong, and the search can take a long time. Name only a Pokémon that this Run saw, or give a general advice, for example \"catch a new species in the next tall grass\".";
-export const COACH_RULE =
-  "A Coach, a bigger model, plays the character, reflection and review turns, the summaries of your Memory tree and the choice of a move to forget. At its character, reflection and review turns, it writes a Coach advice, and you get the last one at each decision, with what happened since. A step of the advice that these facts show as done is done: do not do it again, go to the next step.";
+const OTHER_MODEL: PairWords = {
+  player: "smaller model",
+  coachName: "a bigger model",
+  playerFact: "The smaller model follows your advice to the letter, but it does not plan: by itself it rarely catches a Pokémon, trains a weak Pokémon, buys items or changes its team.",
+};
+const SAME_MODEL: PairWords = {
+  player: "player model",
+  coachName: "the same AI model as you",
+  playerFact: "The player model is the same AI model as you. It follows your advice, but it chooses one action at a time, so it can forget the plan of the team, the items and the next steps.",
+};
+
+type CoachTexts = { intro: string; duty: string; rule: string; request: string[]; adviceMeaning: string };
+
+export function coachTexts(id: string, coach: Coach): CoachTexts {
+  const { player, coachName, playerFact } = coach.id === id ? SAME_MODEL : OTHER_MODEL;
+  return {
+    intro: `You are the Coach of a ${player} that plays Pokémon FireRed. You play the character, reflection and review turns, the summaries of the Memory tree and the choice of a move to forget; the ${player} plays all the other decisions. At your character, reflection and review turns, you write a Coach advice, and the ${player} reads your last advice at each decision. A program plays the actions in the game, and the game is frozen while you think. Below, "you" is the trainer that you and the ${player} play together.`,
+    duty: `${playerFact} A team of one strong Pokémon loses to the rival and to a Gym Leader with a type advantage, and with no POTION or ANTIDOTE a long walk can end in a whiteout. So your advice tells it what to do with the team, the shopping, the way forward and the battles. A weak Pokémon that stays at the back of the party does not help: tell the ${player} how to train it, or to put it in a box. Do not send it to look for one exact Pokémon in one place from what you think you know of the game: what you remember can be wrong, and the search can take a long time. Name only a Pokémon that this Run saw, or give a general advice, for example "catch a new species in the next tall grass".`,
+    rule: `A Coach, ${coachName}, plays the character, reflection and review turns, the summaries of your Memory tree and the choice of a move to forget. At its character, reflection and review turns, it writes a Coach advice, and you get the last one at each decision, with what happened since. A step of the advice that these facts show as done is done: do not do it again, go to the next step.`,
+    request: [
+      `- A ${player} plays the next decisions, about 20, until your next turn. It reads your advice at each of these decisions, not only at the first one, so write what stays useful for all of them.`,
+      "- Tell only about the place where it is now and the next place on its way: not a place that it left, and not a place after the next town.",
+      '- After a step that ends, such as a heal, write the next step: "Heal at the Pokémon Center, then go north to the forest". Under your last advice, the program tells what happened since: write your new advice from these facts.',
+      `- Write in "advice" what it must do, in 4 parts of one or two short sentences. At most ${MAX_ADVICE_PART} characters for each part: the program removes the sentences after this limit. An empty part keeps your last advice for this part:`,
+      ...ADVICE_PARTS.map((part) => `  - "${part}": ${PART_RULES[part]}.`),
+      '- Write in "catchNew" and "train" what the program checks in each battle. Write them again at each of your turns: they replace the last ones, also when they are empty.',
+      `  - "catchNew": true when the team needs a new species now and the Bag has Poké Balls. In each wild battle against a species that the party and the PC do not have, the program then tells the ${player} that you want a new species. false when the team does not need one now.`,
+      `  - "train": the Pokémon of the party to train now, by nickname, each with the level to reach, ${MAX_TRAINED} at most, or an empty list. In each battle, while a Pokémon is under its level and did not fight the foe of the moment, the program tells the ${player} that you want it trained.`,
+    ],
+    adviceMeaning: `What the ${player} that plays the next decisions must do until your next turn.`,
+  };
+}
 
 export function coachRole(coached: boolean, turn: TurnKind, asked: Asked): { plays: boolean; advises: boolean } {
   return { plays: coached && (turn !== "normal" || asked.kind === "learnMove"), advises: coached && turn !== "normal" };
@@ -45,11 +62,11 @@ export function coachSettings(settings: ModelSettings, coach: Coach): ModelSetti
 }
 
 // Required: a strict JSON schema of the providers has no optional field.
-export function withAdvice(schema: JsonSchema): JsonSchema {
+export function withAdvice(schema: JsonSchema, adviceMeaning: string): JsonSchema {
   const part = (name: (typeof ADVICE_PARTS)[number]) => ({ type: "string", description: `${PART_RULES[name]}; at most ${MAX_ADVICE_PART} characters, or an empty string to keep your last advice for this part` });
   const advice = {
     type: "object",
-    description: "What the smaller model that plays the next decisions must do until your next turn.",
+    description: adviceMeaning,
     properties: Object.fromEntries(ADVICE_PARTS.map((name) => [name, part(name)])),
     required: ADVICE_PARTS,
     additionalProperties: false,

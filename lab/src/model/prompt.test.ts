@@ -8,7 +8,7 @@ import type { ModelEvent, RunEvent } from "../harness/record";
 import { CHARACTER_SCHEMA, characterTurn, forcedAnswer, readCharacterDecision, shownCharacter } from "./character";
 import { type Asked, askedOf, BATTLE_SCHEMA, DECISION_SCHEMA, readAction, readDecision, sendable } from "./decision";
 import { importantEvents } from "./important-events";
-import { adviceLine, coachRole, coachWants, MAX_ADVICE_PART, MAX_TRAINED, readAdvice, wantLines, withAdvice } from "./coach";
+import { adviceLine, coachRole, coachTexts, coachWants, MAX_ADVICE_PART, MAX_TRAINED, readAdvice, wantLines, withAdvice } from "./coach";
 import { type CoachAdvice, GBA_FPS } from "../protocol";
 import { MAX_TRIES, tries } from "./history";
 import { battleSystemPrompt, missionLine, nextMilestone, reviewRequestIn, systemPrompt, turnKind, turnRequest, userPrompt } from "./prompt";
@@ -43,7 +43,7 @@ function call(action: string, mission = "", note = ""): ModelEvent {
 }
 
 const NO_TURN = { noProgress: { stuck: 0, since: 0 }, turn: "normal" as const, happened: [], request: [], memory: [], advice: [], limits: { whiteoutLimit: null, timeLimit: null, whiteouts: 0, frame: 0 } };
-const SYSTEM = { starter: "free", whiteoutLimit: null, timeLimit: null } as const;
+const SYSTEM = { id: "small", starter: "free", whiteoutLimit: null, timeLimit: null } as const;
 const POTION = { name: "POTION", quantity: 5, description: "It restores the HP of one POKéMON by 20 points.", price: 300, battle: "pokemon", walk: "pokemon" };
 
 function route1(hp: number, items: object[], people: AtlasPerson[] = []): Observation {
@@ -975,7 +975,7 @@ describe("the Coach advice", () => {
     expect(readAdvice(JSON.stringify({ advice: { team: `${sentence} ${sentence} ${sentence} ${sentence}`, progress: `${"word ".repeat(50)}end` } }))).toEqual({ team: `${sentence} ${sentence} ${sentence}`, progress: "word ".repeat(40).trim() });
     expect(readAdvice(JSON.stringify({ advice: { team: `${"a".repeat(MAX_ADVICE_PART - 1)}. Next` } }))).toEqual({ team: `${"a".repeat(MAX_ADVICE_PART - 1)}.` });
     expect(readAdvice(JSON.stringify({ advice: "one text" }))).toEqual({});
-    const schema = withAdvice({ type: "object", properties: {}, required: [] });
+    const schema = withAdvice({ type: "object", properties: {}, required: [] }, "What to do.");
     expect(schema.required).toContain("advice");
     expect(schema.properties).toMatchObject({ advice: { type: "object", required: ["team", "shopping", "progress", "battles", "catchNew", "train"], additionalProperties: false } });
   });
@@ -984,7 +984,7 @@ describe("the Coach advice", () => {
     const goals = [{ pokemon: " Literka ", level: 12 }, { pokemon: "", level: 10 }, { pokemon: "Hasko", level: 10.5 }, { pokemon: "Hasko", level: 101 }, "x", ...Array.from({ length: 4 }, (_, at) => ({ pokemon: `MON${at}`, level: 20 }))];
     expect(readAdvice(JSON.stringify({ advice: { team: "Catch.", catchNew: true, train: goals } }))).toEqual({ team: "Catch.", catchNew: true, train: [{ pokemon: "Literka", level: 12 }, { pokemon: "MON0", level: 20 }, { pokemon: "MON1", level: 20 }].slice(0, MAX_TRAINED) });
     expect(readAdvice(JSON.stringify({ advice: { team: "", catchNew: "yes", train: "Literka" } }))).toEqual({});
-    const schema = withAdvice({ type: "object", properties: {}, required: [] });
+    const schema = withAdvice({ type: "object", properties: {}, required: [] }, "What to do.");
     expect(schema.properties).toMatchObject({ advice: { required: ["team", "shopping", "progress", "battles", "catchNew", "train"], properties: { catchNew: { type: "boolean" }, train: { type: "array" } } } });
   });
 
@@ -1059,6 +1059,17 @@ describe("the Coach advice", () => {
     expect(coach).toStartWith("You are the Coach of a smaller model that plays Pokémon FireRed.");
     expect(coach).not.toContain("A Coach, a bigger model");
     expect(coach).toContain("it rarely catches a Pokémon");
+  });
+
+  test("a Coach with the model of the player gets rules about the same AI model, also in a battle", () => {
+    const same = { ...SYSTEM, coach: { id: SYSTEM.id } };
+    const coach = systemPrompt(same, true, "coach");
+    expect(coach).toStartWith("You are the Coach of a player model that plays Pokémon FireRed.");
+    expect(coach).toContain("The player model is the same AI model as you.");
+    expect(coach).not.toContain("it rarely catches a Pokémon");
+    for (const player of [systemPrompt(same, true), battleSystemPrompt(same)]) expect(player).toContain("A Coach, the same AI model as you, plays");
+    const { request, adviceMeaning } = coachTexts(same.id, same.coach);
+    expect([coach, systemPrompt(same, true), battleSystemPrompt(same), ...request, adviceMeaning].join("\n")).not.toMatch(/smaller model|bigger model/i);
   });
 });
 
@@ -1167,7 +1178,7 @@ describe("the naming screen", () => {
 });
 
 describe("the rules and the character turn", () => {
-  const settings = { starter: "free", whiteoutLimit: 1, timeLimit: null } as const;
+  const settings = { id: "small", starter: "free", whiteoutLimit: 1, timeLimit: null } as const;
 
   test("a Run shows its character, nothing while it has none yet, and Normal trainer when it has no Character turn", () => {
     const played = call("go A");

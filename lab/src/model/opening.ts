@@ -1,7 +1,7 @@
 import type { Observation, ReplayedState } from "../harness/harness";
 import type { ModelSettings, NodeSentence, Prompt, RunEvent } from "../harness/record";
 import { CHARACTER_SCHEMA } from "./character";
-import { ADVICE_REQUEST, adviceLine, battleAdviceLine, coachRole, wantLines, withAdvice } from "./coach";
+import { adviceLine, battleAdviceLine, coachRole, coachTexts, wantLines, withAdvice } from "./coach";
 import { type Asked, BATTLE_SCHEMA, inBattle, REVIEW_SCHEMA } from "./decision";
 import { importantEvents } from "./important-events";
 import { memoryLines, memoryTree, reviewMemory } from "./memory-tree";
@@ -9,7 +9,7 @@ import { type AnswerFormat, DECISION_FORMAT } from "./openrouter";
 import { battleSystemPrompt, systemPrompt, type TurnKind, turnRequest, userPrompt } from "./prompt";
 
 /** The version of the model bot. A change of what the bot sends to the model needs a new version, here and in the README. */
-export const BOT_VERSION = "53";
+export const BOT_VERSION = "54";
 
 const TURN_FORMATS: Record<TurnKind, AnswerFormat> = {
   normal: DECISION_FORMAT,
@@ -24,11 +24,6 @@ export type PromptInput = Omit<ReplayedState, "events"> & { events: readonly Run
 
 type Opening = { prompt: Prompt; format: AnswerFormat; plays: boolean; advises: boolean; thinks: boolean; sentences: NodeSentence[] };
 
-function turnFormat(turn: TurnKind, advises: boolean, battle: boolean): AnswerFormat {
-  const format = battle ? BATTLE_FORMAT : TURN_FORMATS[turn];
-  return advises ? { ...format, schema: withAdvice(format.schema) } : format;
-}
-
 /** The first prompt of a conversation, with the format of the answer: the bot and the battle lab build it here. */
 export function openingPrompt(settings: ModelSettings, { observation, before, events, noProgress, names, frame, whiteouts }: PromptInput, asked: Asked, turn: TurnKind): Opening {
   const happened = importantEvents(before, observation, events);
@@ -37,10 +32,13 @@ export function openingPrompt(settings: ModelSettings, { observation, before, ev
   const coached = settings.coach !== undefined;
   const { plays, advises } = coachRole(coached, turn, asked);
   const battle = inBattle(asked);
-  const request = [...turnRequest(turn, settings.starter, names, events), ...(advises ? ADVICE_REQUEST : [])];
+  const adviceTexts = advises && settings.coach ? coachTexts(settings.id, settings.coach) : undefined;
+  const base = battle ? BATTLE_FORMAT : TURN_FORMATS[turn];
+  const format = adviceTexts ? { ...base, schema: withAdvice(base.schema, adviceTexts.adviceMeaning) } : base;
+  const request = [...turnRequest(turn, settings.starter, names, events), ...(adviceTexts?.request ?? [])];
   const advice = coached ? [...(battle ? battleAdviceLine(events) : adviceLine(events)), ...wantLines(events, asked, observation.bag)] : [];
   const limits = { whiteoutLimit: settings.whiteoutLimit, timeLimit: settings.timeLimit, whiteouts, frame };
   const user = userPrompt(observation, asked, events, { noProgress, turn, happened, request, memory: memory.lines, advice, limits });
   const system = battle ? battleSystemPrompt(settings) : systemPrompt(settings, observation.party.length > 0, plays ? "coach" : "player");
-  return { prompt: { system, user }, format: turnFormat(turn, advises, battle), plays, advises, thinks: turn !== "normal" || plays, sentences: memory.sentences };
+  return { prompt: { system, user }, format, plays, advises, thinks: turn !== "normal" || plays, sentences: memory.sentences };
 }

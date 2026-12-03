@@ -8,7 +8,7 @@ import { badgeNeeded, hoursText, modelEvents, timeLimitHours, whiteoutKind } fro
 import type { TrainerNames } from "../save-file";
 import { battleLines, fights, itemEstimates, rangeText } from "./battle-text";
 import { characterTurn, runCharacter } from "./character";
-import { COACH_DUTY, COACH_INTRO, COACH_RULE } from "./coach";
+import { coachTexts } from "./coach";
 import { actionsOf, alternatives, type Asked, type BattleAsked, inBattle, itemUse, MAX_SENTENCE, REFLECTION_EVERY, REMOVE_RULE, REVIEW_EVERY, sendable, teachableName } from "./decision";
 import { darkOfMap, fullAtlas, knownWorld, localView, moveObstacleHere } from "./extract";
 import { answeredTurns, B_PRESSES, finishedBattles, loopWarning, pastCalls, returnLine, sinceBattleStart, tries, WAITS, walkHistory } from "./history";
@@ -115,10 +115,11 @@ function timeRule(hours: number | null): string[] {
 
 type Limits = Pick<ModelSettings, "whiteoutLimit" | "timeLimit">;
 
-export function systemPrompt({ starter, whiteoutLimit, timeLimit, coach }: Pick<ModelSettings, "starter" | "coach"> & Limits, hasPokemon: boolean, role: "player" | "coach" = "player"): string {
-  const coachLine = role === "coach" ? [COACH_DUTY] : coach ? [COACH_RULE] : [];
+export function systemPrompt({ id, starter, whiteoutLimit, timeLimit, coach }: Pick<ModelSettings, "id" | "starter" | "coach"> & Limits, hasPokemon: boolean, role: "player" | "coach" = "player"): string {
+  const texts = coach && coachTexts(id, coach);
+  const coachLine = texts ? [role === "coach" ? texts.duty : texts.rule] : [];
   const rules = [...(hasPokemon ? [] : [starterRule(starter)]), whiteoutRule(whiteoutLimit), ...timeRule(timeLimit), ...coachLine].join("\n");
-  const intro = role === "coach" ? COACH_INTRO : PLAYER_INTRO;
+  const intro = texts && role === "coach" ? texts.intro : PLAYER_INTRO;
   const offers = hasPokemon ? "" : "- When the game offers you your first Pokémon, the program answers for you: YES to the Pokémon of your character, NO to another. Then try another offer.\n";
   return `${intro}
 
@@ -170,8 +171,8 @@ ${SHARED_EXPERIENCE}
 }
 
 // Only the settings of the Run feed this prompt, so that it stays the same from call to call and the cache holds.
-export function battleSystemPrompt({ whiteoutLimit, coach }: Pick<ModelSettings, "whiteoutLimit" | "coach">): string {
-  const rules = [whiteoutRule(whiteoutLimit), ...(coach ? [`${COACH_RULE} ${BATTLE_COACH_RULE}`] : [])].join("\n");
+export function battleSystemPrompt({ id, whiteoutLimit, coach }: Pick<ModelSettings, "id" | "whiteoutLimit" | "coach">): string {
+  const rules = [whiteoutRule(whiteoutLimit), ...(coach ? [`${coachTexts(id, coach).rule} ${BATTLE_COACH_RULE}`] : [])].join("\n");
   return `${PLAYER_INTRO}
 
 Long-term goal: ${LONG_TERM_GOAL}

@@ -644,10 +644,11 @@ export function ProgressPage() {
         ["Thinking", "the Character, Reflection and Review turns use the thinking level of the Run; the other Model calls use the reasoning level of the Run. In a Run with a Coach, all the calls of the Coach use the thinking level, also the summaries and the move to forget, and the player uses only the reasoning level. After an empty answer, when the reasoning took all the tokens, the next calls of the same turn use the reasoning level. The panel “Model” shows the text of the reasoning in a block."],
         [
           "Coach",
-          "an option of the Run (`--coach <model id>`, or the Coach field of the form): a second model on the same provider. " +
+          "an option of the Run (`--coach <model id>`, or the Coach field of the form): a second model on the same provider, or the model of the Run again. Empty: no Coach. " +
             "It plays the Character, Reflection and Review turns, the Summary calls and the choice of a move to forget. It plays them at the thinking level of the Run; the model of the Run plays the other decisions. " +
-            "After an empty answer, the next calls of the same turn use the reasoning level of the Run. A Coach with the model of the Run is no Coach. " +
-            "Its calls get their own rules: it is the Coach of a smaller model that follows its advice to the letter. This smaller model does not plan the team, the shopping or the way. " +
+            "After an empty answer, the next calls of the same turn use the reasoning level of the Run. " +
+            "Its calls get their own rules. With two different models, it is the Coach of a smaller model that follows its advice to the letter. This smaller model does not plan the team, the shopping or the way. " +
+            "With the same model, it reads that the player model is the same AI model, and that it can forget the plan. The player reads that its Coach is the same AI model. " +
             "At its Character, Reflection and Review turns, it writes an `advice` in 4 parts. `team` is the most important part: Pokémon to catch, to train and to switch with the PC. " +
             "It also names the Pokémon that gets a RARE CANDY, an evolution stone or an item to hold. The other parts are `shopping`, `progress` and `battles` (also when to use an item). " +
             "Each later prompt shows the last text of each part, for example “- Team (review turn, 3 decisions ago): …”, then what happened since, for example “- 3 decisions ago: you healed at a Pokémon Center.”, and the player treats a step that these facts show as done as done. " +

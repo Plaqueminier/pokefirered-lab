@@ -54,8 +54,8 @@ describe("modelSettings of a Coach", () => {
     expect(modelSettings({ provider: "claude-code", id: "haiku", thinking: "low", coach: { id: "opus" } }, {})).toMatchObject({ id: "claude-haiku-5-5", provider: "claude-code", thinking: "low", coach: { id: "claude-opus-5-5" } });
   });
 
-  test("a Coach with the model of the player, or an empty id, is no Coach", () => {
-    expect(modelSettings({ provider: "claude-code", id: "haiku", coach: { id: "claude-haiku-5-5" } }, {})).not.toHaveProperty("coach");
+  test("a Coach can have the model of the player, and an empty id is no Coach", () => {
+    expect(modelSettings({ provider: "claude-code", id: "haiku", coach: { id: "claude-haiku-5-5" } }, {})).toMatchObject({ id: "claude-haiku-5-5", coach: { id: "claude-haiku-5-5" } });
     expect(modelSettings({ coach: { id: " " } }, {})).not.toHaveProperty("coach");
   });
 

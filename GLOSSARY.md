@@ -176,7 +176,7 @@ The service that answers the **Model calls** and the **Summary calls** of a **Ru
 _Avoid_: backend, mode, API
 
 **Coach**:
-A second AI model of a **Run** of a model bot, on the **Model provider** of the **Run**. It plays the **Character turn**, the **Reflection turns**, the **Review turns**, the **Summary calls** and the choice of a move to forget; the AI model of the **Run** plays the other **Model calls**. Its calls count toward the one limit of the **Run**. A **Coach** with the AI model of the **Run** is no **Coach**. A **Run** with a **Coach** is another player than its AI model alone, so its label names both, for example `claude-haiku-5-5 + coach claude-opus-5-5`. In such a **Run**, "the AI model" of the **Character turn**, the **Reflection turn** and the **Review turn** is the **Coach**.
+The role in a **Run** of a model bot that advises the AI model of the **Run**. It has its own AI model on the same **Model provider**, or the AI model of the **Run** again. It plays the **Character turn**, the **Reflection turns**, the **Review turns**, the **Summary calls** and the choice of a move to forget; the AI model of the **Run** plays the other **Model calls**. Its calls count toward the one limit of the **Run**. A **Run** with no model for the **Coach** has no **Coach**. When the two models are the same, the prompts tell this to the **Coach** and to the AI model of the **Run**. A **Run** with a **Coach** is another player than its AI model alone, so its label names both, for example `claude-haiku-5-5 + coach claude-opus-5-5`. In such a **Run**, "the AI model" of the **Character turn**, the **Reflection turn** and the **Review turn** is the **Coach**.
 _Avoid_: mentor, teacher, big model, thinker
 
 **Coach advice**:

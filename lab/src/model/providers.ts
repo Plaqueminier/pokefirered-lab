@@ -59,7 +59,7 @@ export function modelSettings(given: ModelOptions, env: Record<string, string | 
   const fullId = (id: string) => (provider === "claude-code" && CLAUDE_MODELS[id]) || id;
   const id = fullId(given.id || DEFAULT_MODELS[provider]);
   const coachId = given.coach?.id?.trim() ? fullId(given.coach.id.trim()) : "";
-  const coach = coachId && coachId !== id ? { coach: { id: coachId } } : {};
+  const coach = coachId ? { coach: { id: coachId } } : {};
   const whiteoutLimit = given.whiteoutLimit === undefined ? DEFAULT_WHITEOUT_LIMIT : given.whiteoutLimit;
   const timeLimit = given.timeLimit ?? null;
   const limitProblem = whiteoutLimitProblem(whiteoutLimit) ?? timeLimitProblem(timeLimit);
