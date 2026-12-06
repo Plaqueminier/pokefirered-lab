@@ -14,6 +14,9 @@ import { GhostState } from "./race-cards";
 
 type Member = Generation["genomes"][number];
 
+const farthest = (member: Member) => member.runs.reduce((a, b) => (b.milestones.length > a.milestones.length ? b : a));
+const seedText = (seed: number) => `0x${seed.toString(16)}`;
+
 // The terms of the bars, in the order of the series colors. `frames` is negative and small: the rows give its value as a number.
 const BAR_TERMS = ["milestones", "maps", "exits", "texts", "triggers", "levels", "parcel", "towardOak"] as const;
 type Terms = Partial<Fitness["terms"]>;
@@ -136,10 +139,10 @@ function RunningCard({ run, send }: { run: EvolutionRun; send: Actions["send"] }
           <span class="flex justify-between text-xs text-muted tabular-nums">
             Runs of the Generation
             <span class="text-fg">
-              {Math.min(run.played, run.population)} / {run.population}
+              {Math.min(run.played, run.runs)} / {run.runs}
             </span>
           </span>
-          <Bar value={run.played} max={run.population} tone="info" />
+          <Bar value={run.played} max={run.runs} tone="info" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <StatTile size="sm" label="Runs at the same time" value={run.parallel} icon={Users} />
@@ -164,7 +167,7 @@ function BestCard({ evolution, best, record, actions, name }: { evolution: Evolu
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span class={LABEL}>Best Genome {best.id}</span>
           <span class="text-xs text-muted tabular-nums">
-            born in Generation {bornIn(evolution, best.id)} · {parents} · {count(best.frames)} frames · {best.endReason}
+            born in Generation {bornIn(evolution, best.id)} · {parents} · {best.runs.map((run) => `seed ${seedText(run.seed)}: ${count(run.frames)} frames, ${run.endReason}`).join(" · ")}
           </span>
           <span class="ml-auto">
             <Button size="sm" disabled={!record} onClick={() => record && actions.replay(evolutionPath(name, record))}>
@@ -208,7 +211,9 @@ function MeanTerms({ genomes, max, version }: { genomes: readonly Member[]; max:
 }
 
 function GenomeRow({ rank, member, max }: { rank: number; member: Member; max: number }) {
-  const milestones = member.milestones.join(", ");
+  const run = farthest(member);
+  const milestones = run.milestones.join(", ");
+  const perSeed = member.runs.map((r) => `${seedText(r.seed)}: ${r.milestones.join(", ") || "no Milestone"}`).join(" · ");
   return (
     <div class={`${ROW} py-1 text-xs tabular-nums`}>
       <span class="text-right text-faint">{rank}</span>
@@ -217,11 +222,11 @@ function GenomeRow({ rank, member, max }: { rank: number; member: Member; max: n
       <span class="text-right font-semibold">{fitnessText(member.fitness)}</span>
       <span class="text-right text-muted">{fitnessText(member.terms.frames.points)}</span>
       <span class="hidden @3xl:flex">
-        <GhostState ghost={{ result: member.endReason, battle: null }} />
+        <GhostState ghost={{ result: run.endReason, battle: null }} />
       </span>
       <span class="hidden min-w-0 text-muted @3xl:flex">
         {milestones ? (
-          <Tooltip text={milestones}>
+          <Tooltip text={perSeed}>
             <span class="truncate">{milestones}</span>
           </Tooltip>
         ) : (
@@ -277,23 +282,24 @@ const COLUMNS = "grid grid-cols-1 gap-4 @5xl:grid-cols-[1fr_340px]";
 
 function Dashboard({ name, evolution, races, actions, side }: { name: string; evolution: Evolution; races: ReadonlySet<string>; actions: Actions; side: ComponentChildren }) {
   const { generations, settings } = evolution;
-  const [pick, setPick] = useState(String(generations.length));
+  const [pick, setPick] = useState<string | null>(null);
   const last = generations[generations.length - 1];
   const bestGeneration = generations.findLast((g) => g.record) ?? last;
   const best = bestGeneration.genomes[0];
   const meanOf = (g: Generation) => g.genomes.reduce((sum, m) => sum + m.fitness, 0) / g.genomes.length;
-  const stuck = last.genomes.filter((m) => m.endReason === "no progress").length;
+  const lastRuns = last.genomes.flatMap((m) => m.runs);
+  const stuck = lastRuns.filter((run) => run.endReason === "no progress").length;
+  const bestRun = farthest(best);
   const openRace = (generation: number) => actions.openRace(raceOf(name, generation));
-  const picked = Number(pick) || generations.length;
-  const pickedGeneration = generations.find((g) => g.number === picked) ?? last;
+  const pickedGeneration = generations.find((g) => String(g.number) === pick) ?? last;
   return (
     <>
       <div class="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @5xl:grid-cols-5">
         <StatTile size="lg" label="Generations" value={generations.length} detail={`bot v${evolution.bot.version} · Fitness v${evolution.fitnessVersion}${evolution.from ? ` · from ${evolution.from.evolution}, Generation ${evolution.from.generation}` : ""}`} icon={Layers} />
         <StatTile size="lg" label="Best Fitness" value={fitnessText(best.fitness)} detail={`Genome ${best.id}, Generation ${bestGeneration.number}`} icon={Trophy} tone="accent" />
         <StatTile size="lg" label="Mean, last Generation" value={meanOf(last).toFixed(1)} detail={`from ${meanOf(generations[0]).toFixed(1)} in Generation 1`} icon={Gauge} />
-        <StatTile size="lg" label="Milestones of the best" value={best.milestones.length} detail={best.milestones.join(", ") || "no Milestone"} icon={Milestone} />
-        <StatTile size="lg" label="Frame limit" value={count(last.frameBudget)} detail={`${stuck} of ${last.genomes.length} end at Stuck ${settings.noProgressLimit}`} icon={Timer} />
+        <StatTile size="lg" label="Milestones of the best" value={bestRun.milestones.length} detail={`${bestRun.milestones.join(", ") || "no Milestone"} · seed ${seedText(bestRun.seed)}`} icon={Milestone} />
+        <StatTile size="lg" label="Frame limit" value={count(last.frameBudget)} detail={`${stuck} of ${lastRuns.length} Runs end at Stuck ${settings.noProgressLimit}`} icon={Timer} />
       </div>
       <div class={COLUMNS}>
         <Card>
@@ -338,7 +344,7 @@ function EvolutionsRoot({ shown, run: runStore, actions }: Props) {
         setError(null);
         setList(facts);
         setRaces(new Set(raceNames));
-        setName((current) => current || (facts.at(-1)?.name ?? ""));
+        setName((current) => current || (facts.toSorted((a, b) => a.changed - b.changed).at(-1)?.name ?? ""));
       })
       .catch((failure) => setError(String(failure)));
   }, [visible, changes]);

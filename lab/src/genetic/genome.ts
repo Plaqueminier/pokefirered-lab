@@ -1,5 +1,5 @@
 // The numbers of the spec (#88): criterion 1 is `notUsed`, criterion 13 is `tallGrass`, criterion 14 is `isYes`, criterion 23 is `run`.
-const WALK_CRITERIA = ["notUsed", "distance", "isExit", "isPerson", "isSign", "isCell", "newMap", "previousMap", "mapVisits", "neverWalked", "unknownNeighbours", "mapEdge", "tallGrass"] as const;
+const WALK_CRITERIA = ["notUsed", "distance", "isExit", "isPerson", "isSign", "isCell", "newMap", "previousMap", "mapVisits", "neverWalked", "unknownNeighbours", "mapEdge", "tallGrass", "towardGoal", "targetUses"] as const;
 const CHOICE_CRITERIA = ["isYes", "isNo", "rank"] as const;
 const BATTLE_CRITERIA = ["effectiveness", "power", "accuracy", "ppLeft", "noDamage", "usedNoDamage", "run"] as const;
 

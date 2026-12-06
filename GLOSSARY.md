@@ -49,11 +49,15 @@ The weights of a **Genetic bot**: how much it likes each property of an action, 
 _Avoid_: chromosome, plan, individual
 
 **Fitness**:
-The number that tells how far a **Run** of a **Genetic bot** went in the game: its **Milestones**, what it discovered and the levels of its party. It has a version, as a **Bot** has.
+The number that tells how far a **Run** of a **Genetic bot** went in the game: its **Milestones**, what it discovered and the levels of its party. It has a version, as a **Bot** has. In an **Evolution**, the **Fitness** of a **Genome** is the mean of the **Fitness** of its **Runs** on the **training seeds**.
 _Avoid_: score, reward
 
+**Guide**:
+The way to the next **Milestone** that the code of the **Genetic bot** knows, for some **Milestones** only: with no Pokémon, the north edge of Pallet Town, then the Poké Balls in the lab; with OAK'S PARCEL, PROF. OAK. The walk criterion `towardGoal` is 1 for a target nearer to its end. It does not play an action: the weight of the **Genome** decides.
+_Avoid_: goal, route, hint
+
 **Population**:
-The **Genomes** of one **Generation**. Each one plays one **Run** and gets its **Fitness**.
+The **Genomes** of one **Generation**. Each one plays one **Run** on each **training seed** and gets its **Fitness**.
 _Avoid_: swarm, batch
 
 **Generation**:
@@ -61,14 +65,14 @@ One step of an **Evolution**: its **Population** plays, then the best **Genomes*
 _Avoid_: epoch, iteration
 
 **Evolution**:
-The whole search of a **Genetic bot** for better **Genomes**: its **Generations** in order, with one version of the **Fitness**. All its **Runs** play on the **training seed**, and it tests the best **Genome** of some **Generations** on the **test seeds**. It can stop and continue later.
+The whole search of a **Genetic bot** for better **Genomes**: its **Generations** in order, with one version of the **Fitness**. All its **Runs** play on the **training seeds**, and it tests the best **Genome** of some **Generations** on the **test seeds**. It can stop and continue later.
 _Avoid_: training, learning
 
 **Training seed**:
-The seed of the game on which all the **Runs** of an **Evolution** play: the seed of the **Lab build** (`gLabRngSeed`).
+A seed of the game on which each **Genome** of an **Evolution** plays one **Run**: 3 seeds since format 4 of the file, the first of them the seed of the **Lab build** (`gLabRngSeed`). Before format 4, an **Evolution** had one training seed, the seed of the **Lab build**.
 
 **Test seed**:
-A seed of the game, other than the **training seed**, that an **Evolution** does not use to rank the **Genomes**. Every 10 **Generations**, the best **Genome** plays one **Run** on each test seed, to show if it plays well on any seed.
+A seed of the game, other than the **training seeds**, that an **Evolution** does not use to rank the **Genomes**. Every 10 **Generations**, the best **Genome** plays one **Run** on each test seed, to show if it plays well on any seed.
 
 **Neural bot**:
 A **Bot** that a neural network controls. The lab does not have it yet.

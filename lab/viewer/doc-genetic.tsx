@@ -12,11 +12,13 @@ const WALK_DOC: Record<WalkCriterion, string> = {
   isCell: "1 for a cell.",
   newMap: "1 for an exit to a map where the player did not go. At the `player` Knowledge level, the Bot knows where an exit leads only after it took the exit: an exit that the player did not take counts as an exit to a new map.",
   previousMap: "1 for an exit to the map where the player was before this map.",
-  mapVisits: "the arrivals of the player on the map where the exit leads: n / (1 + n). 0 for an exit that the player did not take.",
+  mapVisits: "the arrivals of the player on the map where the exit leads, among the last 10 arrivals, divided by 10. 0 for an exit that the player did not take. A loop between two maps keeps it near 0.5.",
   neverWalked: "1 for a cell where the Bot did not stand at a walk Decision point.",
   unknownNeighbours: "the share of the 4 neighbour cells that the player did not see (? in the Atlas).",
   mapEdge: "1 for a cell on the first or the last row or column of the map.",
   tallGrass: "1 for a cell of tall grass.",
+  towardGoal: "1 for a target nearer than the player to the end of the Guide. With no Pokémon, the Guide ends at the north edge of Pallet Town, then at the Poké Balls in the lab of PROF. OAK. With the parcel, it ends at PROF. OAK. A Poké Ball, or PROF. OAK with the parcel, is always 1. A warp or an edge counts only when it is on the way, and each exit of the Viridian City shop counts. 0 with no Guide, or on a map out of the way.",
+  targetUses: "the walks of the Bot to this target, among its last 10 walk actions, divided by 10. A walk that a trigger stops counts too, for example a walk that PROF. OAK stops in his lab before the player has a starter.",
 };
 
 const CHOICE_DOC: Record<ChoiceCriterion, string> = {
@@ -45,6 +47,7 @@ export function GenomePage() {
         ["Version", "the Genetic bot (`bots/genetic.ts`) has a version, as the model bot has: the page “Bots” gives it. A new criterion makes a new version, and an older Genome gets the weight 0 for it."],
         ["Version 2", "the groups `choice` and `battle` (criteria 14 to 23). A Genome of version 1 has the group `walk` only: it gets the weight 0 for each criterion of the choices and of the battles."],
         ["Version 3", "a `blocked` action leaves the list, as an `impossible` action does. In version 2, the Bot played a `blocked` action again at each Decision point (for example a cell where PROF. OAK stands in his lab) until the Stuck counter ended the Run."],
+        ["Version 4", "the walk criteria `towardGoal` and `targetUses`, and `mapVisits` counts the last 10 arrivals only. In version 3, a Run of the Evolution v6 went 189 times up and down the stairs of the house. Another Run walked 200 times to the door of the lab, where PROF. OAK stopped it. In both cases, no criterion became lower when the Bot played the same target again."],
         ["Genome file", 'JSON with a group of weights for each kind of Decision point (`walk`, `choice`, `battle`), for example `{"walk": {"notUsed": 1, "isExit": 1, "previousMap": -1}, "choice": {"isYes": 1}}`. A group or a criterion with no weight has the weight 0. An unknown group, an unknown criterion or a weight out of −1 to 1 is refused.'],
         ["Tie", "two actions with the same score: the first action of the list plays. At a walk, the list has the exits (the warps, then the edges), the people, the signs, then the cells. At a choice, the options in the order of the menu. At a battle, the moves in the order of the Pokémon, then `run`. So the Run of a Genome is always the same."],
         ["People", "a person that the Atlas keeps but that is not on the map now, for example a Poké Ball that a player took, is not a target."],
@@ -52,7 +55,7 @@ export function GenomePage() {
         ["Impossible", "an action that the Harness answers as `impossible` or `blocked` leaves the list for this Decision point, and the next best action plays. When no action is left, the Bot stops."],
         ["Knowledge level", "the Bot takes its facts from the Atlas and `observe()`, as the model bot: it sees only the cells, the exits, the people and the signs that the player saw."],
         ["Texts", "the code reads the texts. When `readText` is impossible, it presses B 3 times. After 3 screens in a row that no action covers, the Run ends with `unknown screen`."],
-        ["Memory", "the Bot keeps the cells where the player stood at each walk Decision point, for each map. The maps where the player arrived come from the `map` events of the Run."],
+        ["Memory", "the Bot keeps the cells where the player stood at each walk Decision point, for each map, and each target that it played. The maps where the player arrived come from the `map` events of the Run."],
         ["End", "a Run of the Genetic bot ends with `no progress` when the Stuck counter reaches 200, unless the Run gives another limit. It has no goal."],
       ]}
     >
@@ -62,7 +65,7 @@ export function GenomePage() {
         <DocCard icon={Scale} title="Score" lines={["Σ weight × criterion", "the best score plays", "a tie: the first action of the list"]} />
       </div>
       <div class={BLOCKS2}>
-        <Block label="Walk criteria" sub="The group `walk` of the Genome. A criterion that does not apply to an action is 0: for example `tallGrass` for an exit.">
+        <Block label="Walk criteria" sub="The group `walk` of the Genome. A criterion that does not apply to an action is 0: for example `tallGrass` for an exit. Version 4 adds the criteria 14 and 15: the choice and battle criteria keep the numbers of the spec.">
           <Terms numbered rows={groupRows(WALK_DOC)} />
         </Block>
         <Block label="Choice criteria" sub="The group `choice` of the Genome: the criteria 14 to 16 of the spec, in this order.">
@@ -118,13 +121,14 @@ export function FitnessPage() {
 export function EvolutionPage() {
   return (
     <Page
-      lead="An Evolution makes Generations of Genomes. Each Genome of a Generation plays one Run from the Starting save, the Fitness ranks the Runs, and the best Genomes make the next Generation. The loop asks the Harness nothing itself: it receives a player, “play this Genome on this seed”, so the Runs can play in workers."
+      lead="An Evolution makes Generations of Genomes. Each Genome of a Generation plays one Run from the Starting save on each of 3 training seeds. The mean Fitness of its Runs ranks it, and the best Genomes make the next Generation. The loop asks the Harness nothing itself: it receives a player, “play this Genome on this seed”, so the Runs can play in workers."
       details={[
         ["Ids", "each Genome gets an id when it is born, and the ids follow one another across the Evolution: 1 to 50 in the first Generation, then 51, 52… It keeps the ids of its two parents. A Genome that passes unchanged keeps its id and its parents."],
         ["Start from another Evolution", "with `--from <other>`, Generation 1 is the 50 Genomes of the last Generation of the other Evolution, in its order from the best Fitness: the weights only, with the new ids 1 to 50 and no parents. The other file can have an older format, for example format 2. The file of the new Evolution keeps the name of the other Evolution and the number of its last Generation in `from`. Generation 1 then plays and ranks as usual, and the next Generations come from it as usual. The command refuses `--from` for an Evolution that exists, because a continue plays from its own file, and it refuses an other Evolution that has no file."],
-        ["Seeds", "the Evolution has its own seed for its random choices. The random choices of a Generation come from this seed and the number of the Generation only: a continued Evolution makes the same Generations as an Evolution that did not stop. The Runs of the Generations play on one seed of the game, the training seed: the seed of the ROM, `0x4c41`."],
-        ["Test seeds", "every 10 Generations, the best Genome also plays one Run on each of 3 test seeds: `0x0001`, `0x1234` and `0xbeef`. The Evolution never ranks with them, so they show if the Genome is good on any seed, or only on the training seed. The tests play with the limits of the Generation, and their results go in the file with the Generation. They do not change the Fitness of the Genome or the next Generation."],
-        ["Limits of a Run", "a Run has no goal: it ends with `no progress` when the Stuck counter reaches the limit of the Evolution, or with `frame budget` at its frame limit, so a Genome goes as far as it can. The file of the Evolution keeps the Stuck limit from its start: 200 now, 60 for the Evolutions that started before. The frame limit is the higher of 30 000 and 2 × the frames of the Run of the best Genome of the previous Generation. For Generation 1 of an Evolution from another, the previous Generation is the last Generation of the other."],
+        ["Seeds", "the Evolution has its own seed for its random choices. The random choices of a Generation come from this seed and the number of the Generation only: a continued Evolution makes the same Generations as an Evolution that did not stop."],
+        ["Training seeds", "each Genome plays one Run on each of 3 seeds of the game: the seed of the ROM `0x4c41`, `0x2468` and `0x9abc`. Its Fitness and the points of each term are the mean of the 3 Runs. With one seed, a small change of timing broke the Fitness: in the Evolution v6, the 5 best Genomes lost about 400 points each. The Races and the Run record of a new best use the Run on `0x4c41`. A file before format 4 has one training seed."],
+        ["Test seeds", "every 10 Generations, the best Genome also plays one Run on each of 3 test seeds: `0x0001`, `0x1234` and `0xbeef`. The Evolution never ranks with them, so they show if the Genome is good on any seed, or only on the training seeds. The tests play with the limits of the Generation, and their results go in the file with the Generation. They do not change the Fitness of the Genome or the next Generation."],
+        ["Limits of a Run", "a Run has no goal, so a Genome goes as far as it can. It ends with `no progress` at the Stuck limit of the Evolution, or with `frame budget` at its frame limit. The file keeps the Stuck limit from its start: 200 now, 60 for older Evolutions. The frame limit is the higher of 30 000 and 2 × the longest Run of the best Genome of the previous Generation. For Generation 1 of an Evolution from another, the previous Generation is the last Generation of the other."],
         ["Parallel Runs", "`bun run evolve` plays 12 Runs at the same time, or the number of `--parallel` (18 at most), in its own workers. They do not use the places of the Viewer."],
         ["Stop and continue", "the Evolution writes its file after each Generation. A stop loses only the Generation that plays: the same command plays it again. The command refuses to continue an Evolution of another version of the Genetic bot or of the Fitness. The Evolutions tab stops an Evolution after the Generation that plays, so it loses no Generation (see Page of the Evolutions)."],
         ["No end", "an Evolution has no goal and no limit of Generations: it plays until you stop it, with Ctrl-C or with “Stop after this Generation” in the Evolutions tab. The results of the test seeds stay in the file, but they do not stop the Evolution."],
@@ -132,23 +136,23 @@ export function EvolutionPage() {
     >
       <div class={GRID3}>
         <DocCard icon={Repeat} title="The 5 best" lines={["they pass unchanged to the next Generation", "same id, same weights", "the best Genome is never lost"]} />
-        <DocCard icon={GitFork} title="Parents" lines={["the 25 best Genomes", "drawn by pairs at random", "each pair gives one child: 45 children"]} />
-        <DocCard icon={Shuffle} title="Child" lines={["uniform crossover: each weight from one parent or the other", "20 children: low Gaussian mutation, σ = 0.1, on each weight with the probability 0.2", "25 children: high mutation, σ = 0.3, with the probability 0.4", "a weight stays from −1 to 1"]} />
+        <DocCard icon={GitFork} title="Parents" lines={["the 15 best Genomes", "drawn by pairs at random", "each pair gives one child: 45 children"]} />
+        <DocCard icon={Shuffle} title="Child" lines={["uniform crossover: each weight from one parent or the other", "35 children: low Gaussian mutation, σ = 0.1, on each weight with the probability 0.2", "10 children: high mutation, σ = 0.3, with the probability 0.4", "a weight stays from −1 to 1"]} />
       </div>
       <div class={BLOCKS2}>
         <Block label="Commands" sub="In `lab/`. The first Generation has random weights from −1 to 1.">
           <Terms
             rows={[
               ["`bun run evolve <name> [--parallel <1 to 18>] [--from <other>]`", "starts the Evolution `<name>`, or continues it from its file. `--from`: a new Evolution starts from the last Generation of the Evolution `<other>`."],
-              ["`bun run bot genetic --genome <name>:<Genome id> [--seed <0 to 0xffff>]`", "plays one Genome of the Evolution again, as the Evolution played it: the training seed, no goal, and the frame limit of the last Generation that holds the Genome, so the same Run. `--seed` plays it on another seed, for example a test seed. Its Run record goes to `runs/`."],
+              ["`bun run bot genetic --genome <name>:<Genome id> [--seed <0 to 0xffff>]`", "plays one Genome of the Evolution again, as the Evolution played it: the first training seed, no goal, and the frame limit of the last Generation that holds the Genome, so the same Run. `--seed` plays it on another seed, for example a test seed. Its Run record goes to `runs/`."],
             ]}
           />
         </Block>
         <Block label="The folder runs/evolutions/<name>/" sub="The Select of the top bar replays its Run records, in a group for each Evolution.">
           <Terms
             rows={[
-              ["`evolution.json`", "the settings, the seeds, the Fitness version, the other Evolution of `--from` and, for each Generation, each Genome from the best Fitness to the worst, with its id, its parents, its Fitness, the points of each term, its frames and its Milestones; every 10 Generations, the same results for the best Genome on each test seed."],
-              ["Run records", "one for each Generation that gives a new best Fitness. Its header holds the Genome, its id, the Fitness version and the Fitness. Any other Run comes back from its Genome and its seed."],
+              ["`evolution.json`", "the settings, the seeds, the Fitness version and the other Evolution of `--from`. For each Generation, the Genomes from the best Fitness to the worst. Each has its id, its parents, its mean Fitness and the mean points of each term. Also its Run on each training seed, with the Fitness and the points. The Run also has its frames, its end and its Milestones. Every 10 Generations, the same results for the best Genome on each test seed."],
+              ["Run records", "one for each Generation that gives a new best Fitness: the Run of the best Genome on the first training seed. Its header holds the Genome, its id, the Fitness version and the Fitness of this Run. Its Genome and its seed play any other Run again."],
               ["Races", "the Race of each Generation and the Race of the bests (see Races of an Evolution)."],
             ]}
           />
@@ -202,12 +206,13 @@ export function EvolutionsTabPage() {
         ["Best Genome", "the best Genome of the Evolution is the best Genome of the last Generation with a new best: only a new best writes a Run record. “Born in Generation n” is the first Generation that holds its id: an elite keeps its id and its parents. An elite plays again in each Generation, and its Fitness can change when the frame limit grows."],
         ["Scale of the bars", "the bars of a Generation card share one scale: the full width is the largest sum of the points of the terms, the sum of the best Genome. So the length of a bar compares two Genomes, and the length of a segment compares two terms."],
         ["Fitness version 1", "a file of the Fitness version 1 has no term `triggers`: the legend tells “not in Fitness v1”, and the bars have no segment for it."],
-        ["Server routes", "`/evolution/list.json` lists the Evolutions of `runs/evolutions/`, each with its number of Generations and the reason why it does not continue; `/evolution/file/<name>` gives the file of one Evolution."],
+        ["First view", "the page shows the Evolution whose file changed last, and its last Generation. The card follows the last Generation while an Evolution plays, until you pick a Generation."],
+        ["Server routes", "`/evolution/list.json` lists the Evolutions of `runs/evolutions/`. Each has its number of Generations, the reason why it does not continue and the time of the last change of its file. `/evolution/file/<name>` gives the file of one Evolution."],
       ]}
     >
       <div class={GRID3}>
         <DocCard icon={LayoutDashboard} title="Header" lines={["the Select of the Evolutions of `runs/evolutions/`", "its state: running, stops after, stopped after Generation n, does not continue", "the button “Race of the bests”"]} />
-        <DocCard icon={Gauge} title="Five numbers" lines={["the Generations, with the versions of the bot and of the Fitness, and the other Evolution of `--from`", "the best Fitness and its Genome, the mean of the last Generation", "the Milestones of the best, the frame limit and the Runs that end at the Stuck limit"]} />
+        <DocCard icon={Gauge} title="Five numbers" lines={["the Generations, with the versions of the bot and of the Fitness, and the other Evolution of `--from`", "the best Fitness and its Genome, the mean of the last Generation", "the Milestones of the best, in its Run with the most Milestones, the frame limit and the Runs that end at the Stuck limit"]} />
         <DocCard icon={ChartLine} title="Fitness by Generation" lines={["the best Fitness (accent) and the mean Fitness (info) of each Generation", "a dot at each new best", "a click shows the Generation in the card under the chart; the Select under the chart does the same with the keyboard"]} />
       </div>
       <div class={BLOCKS2}>
@@ -218,7 +223,7 @@ export function EvolutionsTabPage() {
               ["Runs at the same time", "from 1 to 18, 12 by default: the `--parallel` of the command."],
               ["Start from", "“random weights”, or an Evolution of the list: its last Generation is Generation 1 of the new Evolution, the `--from` of the command. A Continue plays from the file, so the Select is disabled for an Evolution that exists."],
               ["Start or Continue", "the same as the command under the button, for example `bun run evolve night-2 --from night-1`."],
-              ["Running", "the Generation that plays and a bar of its Runs (n / 50), the Runs at the same time and the time of the last Generation."],
+              ["Running", "the Generation that plays and a bar of its Runs (n / 150: 50 Genomes on 3 training seeds), the Runs at the same time and the time of the last Generation."],
               ["Stop after this Generation", "the Evolution stops when its Generation ends, and loses nothing."],
             ]}
           />
@@ -226,9 +231,9 @@ export function EvolutionsTabPage() {
         <Block label="Best Genome" sub="The card under the chart.">
           <Terms
             rows={[
-              ["Facts", "its id, the Generation where it was born, its parents (for a Genome of Generation 1: random weights, or the weights of the other Evolution of `--from`), its frames and the end of its Run."],
+              ["Facts", "its id, the Generation where it was born, its parents (for a Genome of Generation 1: random weights, or the weights of the other Evolution of `--from`), and the frames and the end of its Run on each training seed."],
               ["Weights", "each weight from −1 to 1 on a bar from a centre line, in three columns: `walk`, `choice` and `battle`."],
-              ["Fitness", "the points and the count of each term."],
+              ["Fitness", "the mean points and the mean count of each term, over its Runs."],
               ["Replay its Run", "replays its Run record in the Lab tab."],
             ]}
           />
@@ -237,7 +242,7 @@ export function EvolutionsTabPage() {
           <Terms
             rows={[
               ["Mean", "the mean Fitness of the Generation on a bar, and the mean points of each term with its part of the mean Fitness, in the legend of the colors."],
-              ["Rows", "the Genomes by Fitness: the rank, the Genome id, a bar of the points of each term (`milestones`, `maps`, `exits`, `texts`, `triggers`, `levels`, one color each), the Fitness, the points of `frames`, the end of the Run and the Milestones. A hover on a bar gives the points of each term."],
+              ["Rows", "the Genomes by Fitness: the rank, the Genome id and a bar of the points of each term, one color each. Then the Fitness and the points of `frames`. Then the end and the Milestones of its Run with the most Milestones. A hover on a bar gives the points of each term, and a hover on the Milestones gives them for each training seed."],
               ["frames", "its points are negative and small: the row gives them as a number, out of the bar."],
               ["Race of Generation n", "opens the Race of the Generation in the Race tab. A file of format 1 has no Race."],
             ]}

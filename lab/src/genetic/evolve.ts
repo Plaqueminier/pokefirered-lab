@@ -2,7 +2,7 @@ import { relative } from "node:path";
 import { parseArgs } from "node:util";
 import { geneticBot } from "../../bots/genetic";
 import { DEFAULT_PARALLEL, MAX_PARALLEL } from "../protocol";
-import { evolutionDir, evolve, type Generation, readEvolution, SETTINGS } from "./evolution";
+import { evolutionDir, evolve, type Generation, readEvolution, runsOfGeneration, type SeedRun } from "./evolution";
 import { type EvolveNews, STOP_EVOLUTION } from "./evolve-process";
 import { EvolvePool } from "./evolve-pool";
 
@@ -31,17 +31,18 @@ const seed = before ? undefined : crypto.getRandomValues(new Uint32Array(1))[0];
 const origin = from === undefined ? "random weights" : `the last Generation of ${from}`;
 console.log(before ? `The Evolution ${name} continues after Generation ${before.generations.length}, in ${relative(process.cwd(), dir)}` : `A new Evolution ${name} from ${origin}, seed ${seed}, in ${relative(process.cwd(), dir)}`);
 console.log(`${parallel} Runs at the same time`);
-tell({ kind: "start", generation: (before?.generations.length ?? 0) + 1, population: (before?.settings ?? SETTINGS).population });
+tell({ kind: "start", generation: (before?.generations.length ?? 0) + 1, runs: runsOfGeneration(before) });
 let start = performance.now();
+const runText = ({ seed, fitness, frames, endReason, milestones }: SeedRun) => `seed 0x${seed.toString(16)}: Fitness ${fitness.toFixed(2)}, ${frames} frames, ${endReason}, ${milestones.join(", ") || "no Milestone"}`;
 const onGeneration = ({ number, frameBudget, genomes, record, tests }: Generation) => {
   const seconds = (performance.now() - start) / 1000;
   start = performance.now();
   const [best] = genomes;
   const mean = genomes.reduce((sum, g) => sum + g.fitness, 0) / genomes.length;
-  const milestones = best.milestones.join(", ") || "no Milestone";
   const newBest = record === undefined ? "" : `, new best: Run record ${relative(process.cwd(), `${dir}/${record}`)}`;
-  console.log(`Generation ${number}: best Fitness ${best.fitness.toFixed(2)} (Genome ${best.id}, ${best.frames} frames, ${best.endReason}, ${milestones}), mean ${mean.toFixed(2)}, frame limit ${frameBudget}, ${seconds.toFixed(1)} s${newBest}`);
-  for (const test of tests ?? []) console.log(`  Test of Genome ${best.id} on the seed 0x${test.seed.toString(16)}: Fitness ${test.fitness.toFixed(2)}, ${test.frames} frames, ${test.endReason}, ${test.milestones.join(", ") || "no Milestone"}`);
+  console.log(`Generation ${number}: best Fitness ${best.fitness.toFixed(2)} (Genome ${best.id}), mean ${mean.toFixed(2)}, frame limit ${frameBudget}, ${seconds.toFixed(1)} s${newBest}`);
+  for (const run of best.runs) console.log(`  Genome ${best.id} on the training ${runText(run)}`);
+  for (const test of tests ?? []) console.log(`  Test of Genome ${best.id} on the ${runText(test)}`);
   tell({ kind: "generation", number, seconds });
 };
 try {

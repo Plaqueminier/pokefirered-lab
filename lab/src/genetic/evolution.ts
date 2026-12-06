@@ -1,4 +1,4 @@
-import { mkdir, readdir, rename } from "node:fs/promises";
+import { mkdir, readdir, rename, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Milestone } from "../game";
 import type { EndReason } from "../protocol";
@@ -7,25 +7,27 @@ import { BESTS_RACE, evolutionPath, generationRace, PLAIN_NAME } from "../protoc
 import { RACE_VERSION, type RaceRun } from "../race/file";
 import { RACE_SUFFIX, raceRun, readRace, writeRace } from "../race/make";
 import { NO_PROGRESS_LIMIT } from "../../bots/genetic";
-import { FITNESS_VERSION, type Fitness } from "./fitness";
+import { FITNESS_VERSION, type Fitness, meanFitness } from "./fitness";
 import { type Genome, genomeOf, weightOf } from "./genome";
 
 const EVOLUTIONS_DIR = join(RUNS_DIR, "evolutions");
 const EVOLUTION_FILE = "evolution.json";
-const EVOLUTION_FORMAT = 3;
+const EVOLUTION_FORMAT = 4;
 
 // The value of gLabRngSeed in the ROM. A test seed must never equal it.
 const ROM_SEED = 0x4c41;
+export const TRAINING_SEEDS = [ROM_SEED, 0x2468, 0x9abc];
 const TEST_SEEDS = [0x0001, 0x1234, 0xbeef];
 
-export const SETTINGS = {
+const SETTINGS = {
   population: 50,
   elites: 5,
-  parents: 25,
+  parents: 15,
   // The children of a Generation, in this order. A low mutation tunes the best Genomes; a high mutation leaves a local optimum.
+  // In the Evolution v6, half of the 25 best Genomes had no starter. 36 % of the low-mutation children of good parents got 2 Milestones, and 9 % of the high-mutation children.
   mutations: [
-    { children: 20, probability: 0.2, sigma: 0.1 },
-    { children: 25, probability: 0.4, sigma: 0.3 },
+    { children: 35, probability: 0.2, sigma: 0.1 },
+    { children: 10, probability: 0.4, sigma: 0.3 },
   ],
   noProgressLimit: NO_PROGRESS_LIMIT,
   frameBudget: { least: 30_000, timesBest: 2 },
@@ -42,14 +44,16 @@ export type Played = { record: RunRecord; fitness: Fitness };
 
 type Outcome = { fitness: number; terms: Fitness["terms"]; frames: number; milestones: Milestone[]; endReason: EndReason };
 
-type Member = { id: number; parents: number[]; genome: Genome } & Outcome;
+export type SeedRun = { seed: number } & Outcome;
 
-export type Generation = { number: number; frameBudget: number; genomes: Member[]; record?: string; tests?: ({ seed: number } & Outcome)[] };
+type Member = { id: number; parents: number[]; genome: Genome; runs: SeedRun[] } & Pick<Outcome, "fitness" | "terms">;
+
+export type Generation = { number: number; frameBudget: number; genomes: Member[]; record?: string; tests?: SeedRun[] };
 
 type BotFacts = { name: string; version: string };
 
 /** `from`: the Evolution whose last Generation gives Generation 1. */
-export type Evolution = { format: number; seed: number; seeds: { training: number; tests: number[] }; bot: BotFacts; fitnessVersion: string; settings: Settings; from?: { evolution: string; generation: number }; generations: Generation[] };
+export type Evolution = { format: number; seed: number; seeds: { training: number[]; tests: number[] }; bot: BotFacts; fitnessVersion: string; settings: Settings; from?: { evolution: string; generation: number }; generations: Generation[] };
 
 type Born = Pick<Member, "id" | "parents" | "genome">;
 
@@ -91,7 +95,7 @@ function problemOf(evolution: Evolution, bot: BotFacts): string | null {
 
 function newEvolution(seed: number | undefined, { name, version }: BotFacts, from: Evolution["from"]): Evolution {
   if (seed === undefined) throw new Error("a new Evolution needs the seed of its random choices");
-  return { format: EVOLUTION_FORMAT, seed, seeds: { training: ROM_SEED, tests: TEST_SEEDS }, bot: { name, version }, fitnessVersion: FITNESS_VERSION, settings: SETTINGS, ...(from ? { from } : {}), generations: [] };
+  return { format: EVOLUTION_FORMAT, seed, seeds: { training: TRAINING_SEEDS, tests: TEST_SEEDS }, bot: { name, version }, fitnessVersion: FITNESS_VERSION, settings: SETTINGS, ...(from ? { from } : {}), generations: [] };
 }
 
 /** The weights of the last Generation of the Evolution of `dir`, in its rank order, with the ids 1, 2… and no parents. A file of any format holds them. */
@@ -101,36 +105,52 @@ async function startFrom(dir: string, population: number): Promise<Start> {
   if (!last) throw new Error(`no Evolution ${evolution} to start from in runs/evolutions/`);
   if (last.genomes.length < population) throw new Error(`the last Generation of the Evolution ${evolution} has ${last.genomes.length} Genomes, not ${population}`);
   const genomes = last.genomes.slice(0, population).map((member, i): Born => ({ id: i + 1, parents: [], genome: genomeOf((group, criterion) => weightOf(member.genome, group, criterion)) }));
-  return { from: { evolution, generation: last.number }, genomes, bestFrames: last.genomes[0].frames };
+  return { from: { evolution, generation: last.number }, genomes, bestFrames: longestRun(last.genomes[0]) };
 }
 
+const longestRun = (member: Member) => Math.max(...member.runs.map((run) => run.frames));
+
 async function playGeneration(dir: string, evolution: Evolution, play: Player, start: Start | undefined): Promise<Generation> {
-  const { settings, generations } = evolution;
+  const { settings, generations, seeds } = evolution;
   const last = generations.at(-1);
   const number = (last?.number ?? 0) + 1;
   // Generation 1 of an Evolution from another has the frame limit of a Generation after the last Generation of the other.
-  const bestFrames = last ? last.genomes[0].frames : (start?.bestFrames ?? 0);
+  const bestFrames = last ? longestRun(last.genomes[0]) : (start?.bestFrames ?? 0);
   const frameBudget = Math.max(settings.frameBudget.least, settings.frameBudget.timesBest * bestFrames);
   const born = last ? children(evolution, last) : (start?.genomes ?? firstGenomes(evolution));
   const run = { frameBudget, noProgressLimit: settings.noProgressLimit };
-  const played = await Promise.all(born.map(({ genome }) => play(genome, { ...run, seed: evolution.seeds.training })));
-  for (const { record, fitness } of played) {
+  const playOn = async (genome: Genome, seed: number): Promise<SeedPlayed> => ({ seed, ...(await play(genome, { ...run, seed })) });
+  const played = await Promise.all(born.map(({ genome }) => Promise.all(seeds.training.map((seed) => playOn(genome, seed)))));
+  for (const { record, fitness } of played.flat()) {
     if (record.header.bot.version !== evolution.bot.version) throw new Error(`the Evolution plays the Genetic bot version ${evolution.bot.version}, and this Run plays version ${record.header.bot.version}: start a new Evolution`);
     if (fitness.version !== evolution.fitnessVersion) throw new Error(`the Evolution ranks with the Fitness version ${evolution.fitnessVersion}, not ${fitness.version}`);
   }
   // A stable sort: a tie keeps the order of birth, so the Generation is always the same.
-  const ranked = born.map((genome, i) => ({ genome, played: played[i] })).sort((a, b) => b.played.fitness.note - a.played.fitness.note);
-  const genomes = ranked.map(({ genome, played }): Member => ({ ...genome, ...outcomeOf(played) }));
+  const ranked = born.map((genome, i) => ({ member: memberOf(genome, played[i]), shown: played[i][RECORD_SEED] })).sort((a, b) => b.member.fitness - a.member.fitness);
+  const genomes = ranked.map(({ member }) => member);
   const bestBefore = Math.max(Number.NEGATIVE_INFINITY, ...generations.map((g) => g.genomes[0].fitness));
-  const best = ranked[0].played;
-  const record = best.fitness.note > bestBefore ? basename(await writeRecord(withGenome(best.record, ranked[0].genome.id, best.fitness), dir)) : undefined;
-  await writeRaces(dir, number, ranked.map(({ genome, played }) => ({ id: genome.id, record: played.record })));
-  const tests = number % settings.testEvery === 0 ? await Promise.all(evolution.seeds.tests.map(async (seed) => ({ seed, ...outcomeOf(await play(genomes[0].genome, { ...run, seed })) }))) : undefined;
+  const [best] = ranked;
+  const record = best.member.fitness > bestBefore ? basename(await writeRecord(withGenome(best.shown.record, best.member.id, best.shown.fitness), dir)) : undefined;
+  await writeRaces(dir, number, ranked.map(({ member, shown }) => ({ id: member.id, record: shown.record })));
+  const tests = number % settings.testEvery === 0 ? await Promise.all(seeds.tests.map(async (seed) => seedRunOf(await playOn(genomes[0].genome, seed)))) : undefined;
   return { number, frameBudget, genomes, ...(record === undefined ? {} : { record }), ...(tests === undefined ? {} : { tests }) };
 }
 
-function outcomeOf({ record, fitness }: Played): Outcome {
-  return { fitness: fitness.note, terms: fitness.terms, frames: record.result.frames, milestones: record.result.milestones, endReason: record.result.endReason };
+type SeedPlayed = { seed: number } & Played;
+
+const RECORD_SEED = 0;
+
+function seedRunOf({ seed, record, fitness }: SeedPlayed): SeedRun {
+  return { seed, fitness: fitness.note, terms: fitness.terms, frames: record.result.frames, milestones: record.result.milestones, endReason: record.result.endReason };
+}
+
+function memberOf(born: Born, played: readonly SeedPlayed[]): Member {
+  const { note, terms } = meanFitness(played.map(({ fitness }) => fitness));
+  return { ...born, fitness: note, terms, runs: played.map(seedRunOf) };
+}
+
+export function runsOfGeneration(evolution: Evolution | null): number {
+  return (evolution?.settings ?? SETTINGS).population * (evolution?.seeds.training ?? TRAINING_SEEDS).length;
 }
 
 async function writeRaces(dir: string, number: number, ranked: { id: number; record: RunRecord }[]): Promise<void> {
@@ -187,10 +207,24 @@ export function evolutionDir(name: string): string {
   return join(EVOLUTIONS_DIR, name);
 }
 
-/** The file as it is: `problemOf` tells if the Evolution can continue. */
 export async function readEvolution(dir: string): Promise<Evolution | null> {
   const file = Bun.file(join(dir, EVOLUTION_FILE));
-  return (await file.exists()) ? file.json() : null;
+  return (await file.exists()) ? upgraded(await file.json()) : null;
+}
+
+type OldMember = Omit<Member, "runs"> & Omit<Outcome, "fitness" | "terms">;
+type OldEvolution = Omit<Evolution, "seeds" | "generations"> & { seeds: { training: number; tests: number[] }; generations: (Omit<Generation, "genomes"> & { genomes: OldMember[] })[] };
+
+const isOld = (stored: Evolution | OldEvolution): stored is OldEvolution => stored.format < EVOLUTION_FORMAT;
+
+function upgraded(stored: Evolution | OldEvolution): Evolution {
+  if (!isOld(stored)) return stored;
+  const { training, tests } = stored.seeds;
+  const generations = stored.generations.map((generation) => ({
+    ...generation,
+    genomes: generation.genomes.map(({ id, parents, genome, fitness, terms, frames, milestones, endReason }) => ({ id, parents, genome, fitness, terms, runs: [{ seed: training, fitness, terms, frames, milestones, endReason }] })),
+  }));
+  return { ...stored, seeds: { training: [training], tests }, generations };
 }
 
 async function writeEvolution(dir: string, evolution: Evolution): Promise<void> {
@@ -200,13 +234,20 @@ async function writeEvolution(dir: string, evolution: Evolution): Promise<void> 
   await rename(`${path}.tmp`, path);
 }
 
-export type EvolutionFacts = { name: string; generations: number; problem: string | null };
+export type EvolutionFacts = { name: string; generations: number; problem: string | null; changed: number };
 
 /** The Evolutions of `runs/evolutions/`, with the reason why each one cannot continue with this Genetic bot. */
 export async function evolutionList(bot: BotFacts): Promise<EvolutionFacts[]> {
   const names = (await readdir(EVOLUTIONS_DIR).catch(() => [])).filter((name) => PLAIN_NAME.test(name)).sort();
-  const all = await Promise.all(names.map(async (name) => ({ name, evolution: await readEvolution(evolutionDir(name)).catch(() => null) })));
-  return all.flatMap(({ name, evolution }) => (evolution ? [{ name, generations: evolution.generations.length, problem: problemOf(evolution, bot) }] : []));
+  const all = await Promise.all(
+    names.map(async (name): Promise<EvolutionFacts | null> => {
+      const dir = evolutionDir(name);
+      const evolution = await readEvolution(dir).catch(() => null);
+      if (!evolution) return null;
+      return { name, generations: evolution.generations.length, problem: problemOf(evolution, bot), changed: (await stat(join(dir, EVOLUTION_FILE))).mtimeMs };
+    }),
+  );
+  return all.filter((facts) => facts !== null);
 }
 
 export async function evolutionGenome(name: string, id: number): Promise<{ genome: Genome; run: PlayerRun }> {
@@ -218,7 +259,7 @@ export async function evolutionGenome(name: string, id: number): Promise<{ genom
   const generation = evolution.generations.findLast((g) => g.genomes.some((m) => m.id === id));
   const member = generation?.genomes.find((m) => m.id === id);
   if (!generation || !member) throw new Error(`the Evolution ${name} has no Genome ${id}`);
-  return { genome: member.genome, run: { seed: evolution.seeds.training, frameBudget: generation.frameBudget, noProgressLimit: evolution.settings.noProgressLimit } };
+  return { genome: member.genome, run: { seed: evolution.seeds.training[RECORD_SEED], frameBudget: generation.frameBudget, noProgressLimit: evolution.settings.noProgressLimit } };
 }
 
 async function evolutionFiles(): Promise<string[]> {

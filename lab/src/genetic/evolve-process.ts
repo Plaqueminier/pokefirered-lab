@@ -1,11 +1,11 @@
 import { join } from "node:path";
 import type { Subprocess } from "bun";
 
-export type EvolveNews = { kind: "start"; generation: number; population: number } | { kind: "run" } | { kind: "generation"; number: number; seconds: number };
+export type EvolveNews = { kind: "start"; generation: number; runs: number } | { kind: "run" } | { kind: "generation"; number: number; seconds: number };
 
 export const STOP_EVOLUTION = "stop";
 
-export type EvolutionRun = { name: string; parallel: number; generation: number | null; played: number; population: number; lastSeconds: number | null; stopping: boolean };
+export type EvolutionRun = { name: string; parallel: number; generation: number | null; played: number; runs: number; lastSeconds: number | null; stopping: boolean };
 
 /** `from`: the Evolution whose last Generation gives Generation 1 of a new Evolution. */
 type Command = (name: string, parallel: number, from: string | undefined) => string[];
@@ -29,7 +29,7 @@ export class EvolveProcess {
 
   start(name: string, parallel: number, from?: string): string | null {
     if (this.#run) return `The Evolution ${this.#run.name} plays: one Evolution at a time.`;
-    this.#run = { name, parallel, generation: null, played: 0, population: 0, lastSeconds: null, stopping: false };
+    this.#run = { name, parallel, generation: null, played: 0, runs: 0, lastSeconds: null, stopping: false };
     let errors = "";
     const child = Bun.spawn(this.command(name, parallel, from), {
       stdout: "inherit",
@@ -62,7 +62,7 @@ export class EvolveProcess {
   #news(news: EvolveNews): EvolutionRun | null {
     const run = this.#run;
     if (!run) return null;
-    if (news.kind === "start") return { ...run, generation: news.generation, population: news.population };
+    if (news.kind === "start") return { ...run, generation: news.generation, runs: news.runs };
     if (news.kind === "run") return { ...run, played: run.played + 1 };
     return { ...run, generation: news.number + 1, played: 0, lastSeconds: news.seconds };
   }

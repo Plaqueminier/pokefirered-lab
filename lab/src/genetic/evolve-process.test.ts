@@ -19,7 +19,7 @@ async function until(done: () => boolean): Promise<void> {
 
 test("the Evolution of the page shows its Generation and its Runs, refuses a second Evolution, and ends after its Generation when a person stops it", async () => {
   const command = await fakeEvolve(`
-    process.send({ kind: "start", generation: 7, population: 50 });
+    process.send({ kind: "start", generation: 7, runs: 150 });
     process.send({ kind: "run" });
     process.send({ kind: "run" });
     process.on("message", (message) => {
@@ -32,7 +32,7 @@ test("the Evolution of the page shows its Generation and its Runs, refuses a sec
   const evolutions = new EvolveProcess((_run, problem) => problem && problems.push(problem), command);
   expect(evolutions.start("night-1", 12)).toBeNull();
   await until(() => evolutions.run?.played === 2);
-  expect(evolutions.run).toEqual<EvolutionRun>({ name: "night-1", parallel: 12, generation: 7, played: 2, population: 50, lastSeconds: null, stopping: false });
+  expect(evolutions.run).toEqual<EvolutionRun>({ name: "night-1", parallel: 12, generation: 7, played: 2, runs: 150, lastSeconds: null, stopping: false });
   expect(evolutions.start("night-2", 4)).toBe("The Evolution night-1 plays: one Evolution at a time.");
   evolutions.stop();
   expect(evolutions.run?.stopping).toBe(true);

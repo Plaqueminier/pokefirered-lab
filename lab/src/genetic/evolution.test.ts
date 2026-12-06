@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import type { RunRecord } from "../harness/record";
 import { dotOf } from "../race/file";
 import { readRace } from "../race/make";
-import { evolve, type Player } from "./evolution";
+import { evolve, type Player, readEvolution, type SeedRun, TRAINING_SEEDS } from "./evolution";
 import { fitness } from "./fitness";
 import type { Genome } from "./genome";
 
@@ -49,7 +49,7 @@ test("an Evolution that stops in a Generation and continues from its file gives 
   const whole = await evolve(await evolutionDir(), { play: fakePlayer, bot, seed: 7, until: 3 });
   const dir = await evolutionDir();
   let plays = 0;
-  const stops: Player = (genome, run) => (++plays === 75 ? Promise.reject(new Error("the Mac sleeps")) : fakePlayer(genome, run));
+  const stops: Player = (genome, run) => (++plays === 2 * 150 + 75 ? Promise.reject(new Error("the Mac sleeps")) : fakePlayer(genome, run));
   await expect(evolve(dir, { play: stops, bot, seed: 7, until: 3 })).rejects.toThrow("the Mac sleeps");
   const continued = await evolve(dir, { play: fakePlayer, bot, until: 3 });
   expect(continued.generations.map((g) => g.genomes)).toEqual(whole.generations.map((g) => g.genomes));
@@ -89,4 +89,33 @@ test("an Evolution from another has as Generation 1 the weights of the last Gene
   expect(started.from).toEqual({ evolution: basename(other), generation: 2 });
   const born = started.generations[0].genomes.map(({ id, parents, genome }) => ({ id, parents, genome })).sort((a, b) => a.id - b.id);
   expect(born).toEqual(last.genomes.map(({ genome }, i) => ({ id: i + 1, parents: [], genome })));
+});
+
+test("each Genome plays one Run on each training seed, its Fitness is the mean of the Runs, and the Run record of a new best is its Run on the first training seed", async () => {
+  const bySeed: Player = async (genome, run) => {
+    const played = await fakePlayer(genome, run);
+    const frames = run.seed === TRAINING_SEEDS[0] ? 1000 : 20_000;
+    return { record: { ...played.record, result: { ...played.record.result, frames } }, fitness: { ...played.fitness, note: played.fitness.note + (run.seed === 0x2468 ? 30 : 0) } };
+  };
+  const dir = await evolutionDir();
+  const [first, second] = (await evolve(dir, { play: bySeed, bot, seed: 7, until: 2 })).generations;
+  const [best] = first.genomes;
+  expect(best.runs.map((run) => run.seed)).toEqual(TRAINING_SEEDS);
+  expect(best.fitness).toBeCloseTo(noteOf(best.genome) + 10);
+  expect(second.frameBudget).toBe(2 * 20_000);
+  const record: RunRecord = await Bun.file(join(dir, first.record ?? "")).json();
+  expect(record.header.seed).toBe(TRAINING_SEEDS[0]);
+  expect(record.result.frames).toBe(1000);
+});
+
+test("a file of format 3 reads with one Run for each Genome, on its one training seed, and does not continue", async () => {
+  const dir = await evolutionDir();
+  const genome: Genome = { walk: {}, choice: {}, battle: {} };
+  const { terms } = (await fakePlayer(genome, { seed: 0x4c41, frameBudget: 30_000, noProgressLimit: 200 })).fitness;
+  const outcome: Omit<SeedRun, "seed"> = { fitness: 2000, terms, frames: 500, milestones: ["has-pokemon"], endReason: "no progress" };
+  const member = { id: 1, parents: [], genome, ...outcome };
+  await Bun.write(join(dir, "evolution.json"), JSON.stringify({ format: 3, seed: 7, seeds: { training: 0x4c41, tests: [1] }, bot, fitnessVersion: "4", generations: [{ number: 1, frameBudget: 30_000, genomes: [member] }] }));
+  const [generation] = (await readEvolution(dir))?.generations ?? [];
+  expect(generation.genomes[0]).toEqual({ id: 1, parents: [], genome, fitness: 2000, terms, runs: [{ seed: 0x4c41, ...outcome }] });
+  await expect(evolve(dir, { play: fakePlayer, bot, until: 2 })).rejects.toThrow("its file has the format 3, not 4");
 });

@@ -42,6 +42,12 @@ export function fitness(record: RunRecord): Fitness {
   return { version: FITNESS_VERSION, note: Object.values(terms).reduce((note, term) => note + term.points, 0), terms };
 }
 
+export function meanFitness(all: readonly Pick<Fitness, "note" | "terms">[]): Pick<Fitness, "note" | "terms"> {
+  const mean = (value: (fitness: Pick<Fitness, "note" | "terms">) => number) => all.reduce((sum, fitness) => sum + value(fitness), 0) / all.length;
+  const terms = Object.fromEntries((Object.keys(POINTS) as Term[]).map((term) => [term, { count: mean((f) => f.terms[term].count), points: mean((f) => f.terms[term].points) }])) as Record<Term, FitnessTerm>;
+  return { note: mean((f) => f.note), terms };
+}
+
 type ActionEvent = Extract<RunEvent, { type: "action" }>;
 
 // The record has no text event and does not tell a sign from a person: the text of a sign counts too.
@@ -69,7 +75,8 @@ function textsAfter(events: readonly RunEvent[], starts: (event: ActionEvent) =>
 
 // A guide to the Milestone `pokedex` only: the next Milestones will need their own guide.
 // The clerk of the Viridian City shop gives OAK'S PARCEL as soon as the player goes in (ViridianCity_Mart_OnFrame).
-const PARCEL_MAP = "ViridianCity_Mart";
+export const PARCEL_MAP = "ViridianCity_Mart";
+export const OAKS_LAB = "PalletTown_ProfessorOaksLab";
 
 const parcelFrame = (events: readonly RunEvent[]) => events.find((e) => e.type === "map" && e.map === PARCEL_MAP)?.frame ?? null;
 
@@ -82,8 +89,8 @@ const DOOR_TO_OAK = 8;
 const SHOP_DOOR = { map: "ViridianCity", x: 36, y: 19 };
 
 /** The cells from a cell to PROF. OAK, with no walls: `null` out of the way from the shop to the lab. */
-function cellsToOak(map: string, x: number, y: number): number | null {
-  if (map === "PalletTown_ProfessorOaksLab") return Math.abs(x - IN_FRONT_OF_OAK.x) + Math.abs(y - IN_FRONT_OF_OAK.y);
+export function cellsToOak(map: string, x: number, y: number): number | null {
+  if (map === OAKS_LAB) return Math.abs(x - IN_FRONT_OF_OAK.x) + Math.abs(y - IN_FRONT_OF_OAK.y);
   const origin = OUTDOOR[map];
   if (!origin) return null;
   return Math.abs(origin.x + x - LAB_DOOR.x) + Math.abs(origin.y + y - LAB_DOOR.y) + DOOR_TO_OAK;

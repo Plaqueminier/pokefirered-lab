@@ -18,7 +18,7 @@ const didPlay = (result: ActionResult) => result.status !== "impossible" && resu
 
 export function geneticBot(weights: Partial<Genome> = {}): Bot {
   const genome: Genome = { walk: {}, choice: {}, battle: {}, ...weights };
-  return { name: "genetic", version: "3", genome, noProgressLimit: NO_PROGRESS_LIMIT, play: (harness) => new GeneticPlay(harness, genome).play() };
+  return { name: "genetic", version: "4", genome, noProgressLimit: NO_PROGRESS_LIMIT, play: (harness) => new GeneticPlay(harness, genome).play() };
 }
 
 const FIXED_RULES: Partial<Record<WaitingFor["kind"], (available: AvailableAction[]) => MacroAction[]>> = {
@@ -40,6 +40,7 @@ function cellNow(target: Extract<WalkTarget, { kind: "person" | "sign" }>, now: 
 
 class GeneticPlay {
   readonly #walked = new Map<string, Set<string>>();
+  readonly #targets: string[] = [];
   readonly #usedMoves = new Set<string>();
   #uncovered = 0;
 
@@ -87,10 +88,14 @@ class GeneticPlay {
   }
 
   private candidate(score: number, action: MacroAction, played?: () => void): Candidate {
+    return this.playable(score, async () => didPlay(await this.harness.perform(action)), played);
+  }
+
+  private playable(score: number, perform: () => Promise<boolean>, played?: () => void): Candidate {
     return {
       score,
       play: async () => {
-        const done = didPlay(await this.harness.perform(action));
+        const done = await perform();
         if (done) played?.();
         return done;
       },
@@ -105,7 +110,13 @@ class GeneticPlay {
 
   private walkCandidates(overworld: Overworld): Candidate[] {
     const arrivals = this.harness.events.flatMap((e) => (e.type === "map" ? [e.map] : []));
-    return walkActions(overworld, { walked: this.#walked, arrivals }).map((action) => ({ score: scoreOf(this.genome.walk, action.criteria), play: () => this.walk(action, overworld) }));
+    return walkActions(overworld, { walked: this.#walked, arrivals, targets: this.#targets }).map((action) =>
+      this.playable(
+        scoreOf(this.genome.walk, action.criteria),
+        () => this.walk(action, overworld),
+        () => this.#targets.push(action.key),
+      ),
+    );
   }
 
   private async walk({ target }: WalkAction, overworld: Overworld): Promise<boolean> {
