@@ -69,3 +69,11 @@ export function setFlag(run: Run, flag: number): void {
 export function writeVar(run: Run, id: number, value: number): void {
   run.core.patch16(run.game.mem.global("gSaveBlock1Ptr").deref().field("vars").at(id - VARS_START).addr, value);
 }
+
+export function addSecondPokemon(run: Run): void {
+  const { mem } = run.game;
+  const party = mem.global("gPlayerParty");
+  const first = party.at(0).bytes();
+  for (let at = 0; at < first.length; at += 2) run.core.patch16(party.at(1).addr + at, first[at] | (first[at + 1] << 8));
+  run.core.patch8(mem.global("gPlayerPartyCount").addr, 2);
+}

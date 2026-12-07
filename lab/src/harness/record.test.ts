@@ -476,7 +476,7 @@ describe.skipIf(!ready)("Run record on the Starting save", () => {
     await expect(harness.play(presser)).rejects.toThrow("a Harness plays one Run");
   });
 
-  test("a stop request ends the Run with user stop after the Model call or the Raw input that plays, and the Run record keeps them", async () => {
+  test("a stop request ends the Run with user stop after the Model call, and before the next frame of a Raw input, and the Run record keeps them", async () => {
     let stop = false;
     const harness = await Harness.open({ stopAsked: () => stop });
     const stopped: Bot = {
@@ -495,7 +495,7 @@ describe.skipIf(!ready)("Run record on the Starting save", () => {
     expect(harness.record().events.filter((e) => e.type === "action" || e.type === "model").map((e) => e.type)).toEqual(["action", "model"]);
 
     const pressed = await Harness.open({ stopAsked: () => true });
-    expect(await pressed.play(stopped)).toMatchObject({ endReason: "user stop", rawInputs: 1 });
+    expect(await pressed.play(stopped)).toMatchObject({ endReason: "user stop", frames: 0, rawInputs: 0 });
   });
 
   test("a stop request aborts the signal of the Model call that waits, and the Run ends with user stop", async () => {

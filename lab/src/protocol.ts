@@ -264,7 +264,7 @@ export type RunSummary = {
   bot: string;
   names: TrainerNames | null;
   playing: boolean;
-  /** A person asked to stop the Run, and it plays to the end of its action. */
+  /** A person asked to stop the Run: it stops before its next frame, or at once in a Model call. */
   stopAsked: boolean;
   endReason: EndReason | null;
   error: string | null;

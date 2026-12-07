@@ -30,7 +30,7 @@ export function modelLimits(model: ModelSettings | undefined): ModelLimits {
   };
 }
 
-type Limits = ModelLimits & { goal: Milestone; lastFrame: number; noProgressLimit: number; progress: number; runStart: number };
+type Limits = ModelLimits & { goal: Milestone; lastFrame: number; noProgressLimit: number; progress: number; runStart: number; stopAsked: () => boolean };
 
 /** `battle`: the battle in progress at the Time limit plays. `after`: that battle ended, and the Run ends at the next walk. */
 type ExtraTime = "none" | "battle" | "after";
@@ -57,6 +57,7 @@ export class RunLimits {
 
   // Issue #109: the battle at the Time limit plays to its end, and the script after it can give a badge, so the Run ends at the next walk.
   beforeFrame(frame: number): void {
+    this.stopIfAsked();
     if (frame >= this.limits.lastFrame) throw new RunEnd("frame budget");
     if (frame < this.limits.timeFrame) return;
     if (this.#extraTime === "none" && !this.#battle) throw new RunEnd("time limit");
@@ -88,11 +89,17 @@ export class RunLimits {
     // A text of a talk changes while it is read: keep the highest count, so a lower one does not reset the count later.
     this.#progress = Math.max(this.#progress, progress);
     if (this.#noProgress.stuck >= this.limits.noProgressLimit) throw new RunEnd("no progress");
+    this.stopIfAsked();
   }
 
   afterCall(events: readonly RunEvent[]): void {
     const totals = modelTotals(events.slice(this.#firstEvent));
     if (totals.cost > this.limits.costLimit) throw new RunEnd("cost limit");
     if (spentIn("tokens", totals) > this.limits.tokenLimit) throw new RunEnd("token limit");
+    this.stopIfAsked();
+  }
+
+  private stopIfAsked(): void {
+    if (this.limits.stopAsked()) throw new RunEnd("user stop");
   }
 }

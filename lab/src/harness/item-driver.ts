@@ -16,6 +16,8 @@ const TAKE_ACTION = "TAKE";
 
 type ItemResult = Outcome & Partial<Texts>;
 
+type UsablePlace = BagPlace & { moveSlot: number | null };
+
 export class ItemDriver {
   constructor(
     private readonly game: Game,
@@ -34,8 +36,8 @@ export class ItemDriver {
     if (context.status !== "done") return context;
     const picked = on === undefined ? DONE : this.toPokemon(walk ? on : game.battleMenuSlot(on));
     if (picked.status !== "done") return picked;
-    if (move !== undefined && on !== undefined) {
-      const moved = this.toMove(on, move);
+    if (place.moveSlot !== null) {
+      const moved = this.toMove(place.moveSlot);
       if (moved.status !== "done") return moved;
     }
     if (!walk) return this.useInBattle(item, place.item, before);
@@ -54,7 +56,7 @@ export class ItemDriver {
     return back.status === "done" ? menus.closeStartMenu() : back;
   }
 
-  usablePlace(item: string, on: number | undefined, walk: boolean, move?: string): BagPlace | Outcome {
+  usablePlace(item: string, on: number | undefined, walk: boolean, move?: string): UsablePlace | Outcome {
     const { game } = this;
     const place = game.findInBag(item);
     if (!place || place.pocket === TM_CASE_POCKET) return impossible(`there is no ${item} in the Bag${walk ? "" : " of a battle"}`);
@@ -66,8 +68,11 @@ export class ItemDriver {
     if (use !== "move" && move !== undefined) return impossible(`${item} does not work on one move`);
     const refused = on === undefined ? null : this.pokemonRefusal(on);
     if (refused) return refused;
-    if (use === "move" && on !== undefined && !game.party()[on].moves.some((known) => known.name === move)) return impossible(`${item} works on one move: give a move of ${game.party()[on].nickname}: ${moveNames(game.party()[on])}`);
-    return place;
+    if (use !== "move" || on === undefined) return { ...place, moveSlot: null };
+    // The party menu of a battle reorders gPlayerParty (UpdatePartyToBattleOrder), so usablePlace reads the slot before the menu opens.
+    const pokemon = game.party()[on];
+    const moveSlot = pokemon.moves.findIndex((known) => known.name === move);
+    return moveSlot < 0 ? impossible(`${item} works on one move: give a move of ${pokemon.nickname}: ${moveNames(pokemon)}`) : { ...place, moveSlot };
   }
 
   teach(item: string, on: number): ItemResult {
@@ -237,11 +242,11 @@ export class ItemDriver {
     return party.status === "done" ? menus.moveMenuCursor(menuSlot, () => menus.pickMenu()?.cursor ?? null) : party;
   }
 
-  private toMove(on: number, move: string): Outcome {
+  private toMove(slot: number): Outcome {
     const { game, menus } = this;
     const window = menus.tapUntil(Keys.A, () => game.ppMoveCursor() !== null, "the moves of the Pokémon");
     if (window.status !== "done") return window;
-    return menus.moveMenuCursor(game.party()[on].moves.findIndex((known) => known.name === move), () => game.ppMoveCursor());
+    return menus.moveMenuCursor(slot, () => game.ppMoveCursor());
   }
 
   private useInBattle(item: string, id: number, before: number): ItemResult {

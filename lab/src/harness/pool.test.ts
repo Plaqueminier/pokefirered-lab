@@ -64,7 +64,7 @@ describe.skipIf(!ready)("RunPool", () => {
     expect(pool.runs).toEqual([]);
   });
 
-  test("stop ends a Run of a scripted Bot at its next decision, with the end reason user stop and a Run record", async () => {
+  test("stop ends a Run of a scripted Bot before its next frame, with the end reason user stop and a Run record", async () => {
     const run = new RunPool().start({ bot: STARTER });
     expect(run.stopAsked).toBe(false);
     run.stop();
@@ -72,7 +72,7 @@ describe.skipIf(!ready)("RunPool", () => {
     const { record, error } = await run.done;
     expect(error).toBeNull();
     expect(record?.result.endReason).toBe("user stop");
-    expect(record?.events.filter((e) => e.type === "action")).toHaveLength(1);
+    expect(record?.events.filter((e) => e.type === "action")).toHaveLength(0);
   });
 
   test("stop reaches a Model call that waits in the worker: the Run ends at once with user stop and a Run record", async () => {

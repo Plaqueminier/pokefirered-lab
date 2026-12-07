@@ -367,7 +367,7 @@ export function BotsPanel({ shown, runs, bots, providers, records, recordFacts, 
       <Button
         variant="danger"
         disabled={!run?.playing || run.stopAsked}
-        title="Stops the shown Run after the action that plays, or at once in a Model call, and writes its Run record"
+        title="Stops the shown Run before its next frame, or at once in a Model call, and writes its Run record"
         onClick={() => run && send({ type: "stop-run", runId: run.id })}
       >
         <Square size={14} />

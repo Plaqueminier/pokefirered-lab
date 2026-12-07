@@ -279,7 +279,7 @@ export function MilestonesPage() {
 const END: Record<EndReason, { icon: typeof Trophy; tone?: InfoTone; lines: string[]; detail: string }> = {
   goal: { icon: Trophy, tone: "ok", lines: ["the goal Milestone is reached", "with no goal: `champion`"], detail: "the goal Milestone is reached (with no goal: `champion`)." },
   "bot stopped": { icon: OctagonX, lines: ["the Bot stops or throws an error"], detail: "the Bot stops or throws an error." },
-  "user stop": { icon: Hand, lines: ["“Stop the Run”, after the current action", "at once in a Model call"], detail: "“Stop the Run”, after the current action, or at once in a Model call." },
+  "user stop": { icon: Hand, lines: ["“Stop the Run”, before the next frame", "at once in a Model call"], detail: "“Stop the Run”, before the next frame, also in the middle of an action, or at once in a Model call." },
   "cost limit": { icon: Coins, tone: "warn", lines: ["the Model calls cost more than the limit"], detail: "the Model calls cost more than the cost limit (model bot on OpenRouter)." },
   "token limit": { icon: Coins, tone: "warn", lines: ["the Model calls used more tokens than the limit"], detail: "the Model calls used more tokens than the Token limit (model bot on a Plan provider)." },
   "plan limit": { icon: Coins, tone: "warn", lines: ["the subscription has no more quota", "a Continued Run or an Extended Run can play on later"], detail: "the Plan provider refused a call because the quota of the subscription is used. The result keeps its text, and a Continued Run or an Extended Run can play on later: the Run does not wait or start again by itself." },

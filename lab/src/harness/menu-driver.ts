@@ -61,6 +61,19 @@ export function toward(target: number, more: number, less: number): (at: number)
   return (at) => (target > at ? more : less);
 }
 
+function cursorTo(target: number, read: () => number | null, step: (cursor: number) => Outcome): Outcome {
+  if (target < 0) return impossible(`the menu has no place ${target}`);
+  const passed = new Set<number>();
+  for (let cursor = read(); cursor !== target; cursor = read()) {
+    if (cursor === null) return impossible("the menu closed when the cursor moved");
+    if (passed.has(cursor)) return impossible(`the cursor does not reach ${target}`);
+    passed.add(cursor);
+    const moved = step(cursor);
+    if (moved.status !== "done") return moved;
+  }
+  return { status: "done" };
+}
+
 function quantityKey(at: number, target: number): number {
   if (target - at >= 10) return Keys.Right;
   if (at - target >= 10) return Keys.Left;
@@ -729,29 +742,16 @@ export class MenuDriver {
   }
 
   moveCursor(target: number, read: () => number | null, key: (cursor: number) => number, press = (keys: number) => this.input(keys)): Outcome {
-    for (let cursor = read(); cursor !== target; ) {
-      if (cursor === null) return impossible("the menu closed when the cursor moved");
-      const moved = press(key(cursor));
-      if (moved.status !== "done") return moved;
-      const now = read();
-      if (now === cursor) return impossible(`the cursor does not move from ${cursor}`);
-      cursor = now;
-    }
-    return { status: "done" };
+    return cursorTo(target, read, (cursor) => press(key(cursor)));
   }
 
   moveMenuCursor(target: number, cursor: () => number | null, key = toward(target, Keys.Down, Keys.Up)): Outcome {
-    for (let at = cursor(); at !== target; ) {
-      if (at === null) return impossible("the menu reads no input");
-      const from = at;
-      const moved = this.menuInput(key(at), () => {
+    const step = (from: number): Outcome =>
+      this.menuInput(key(from), () => {
         const now = cursor();
         return now !== null && now !== from;
       });
-      if (moved.status !== "done") return moved;
-      at = cursor();
-    }
-    return { status: "done" };
+    return cursorTo(target, cursor, step);
   }
 
   menuInput(keys: number, ready: () => boolean): Outcome {

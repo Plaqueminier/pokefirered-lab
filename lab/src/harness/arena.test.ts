@@ -7,6 +7,7 @@ import type { PartyMon } from "../party";
 import { decoder } from "../prompts";
 import { Keys } from "../protocol";
 import { ARENA_ROM_NAME, Run, romFile, SAVES_DIR } from "../run";
+import { addSecondPokemon } from "./game-fixtures";
 import { Harness } from "./harness";
 
 setDefaultTimeout(120_000);
@@ -67,14 +68,6 @@ function setPokedex(run: Run, { seen, caught }: { seen: boolean; caught: boolean
   fill(saveBlock1.field("seen1"), seen ? 0xff : 0);
   fill(saveBlock1.field("seen2"), seen ? 0xff : 0);
   fill(dex.field("owned"), caught ? 0xff : 0);
-}
-
-function addSecondPokemon(run: Run): void {
-  const { mem } = run.game;
-  const party = mem.global("gPlayerParty");
-  const first = party.at(0).bytes();
-  for (let at = 0; at < first.length; at += 2) run.core.patch16(party.at(1).addr + at, first[at] | (first[at + 1] << 8));
-  run.core.patch8(mem.global("gPlayerPartyCount").addr, 2);
 }
 
 const openHarnesses = new Set<Harness>();

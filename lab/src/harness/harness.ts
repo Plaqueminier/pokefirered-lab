@@ -205,7 +205,7 @@ export type HarnessOptions = {
   onSummaryCall?: SummaryCallListener;
   frameBudget?: number;
   noProgressLimit?: number;
-  /** When it gives true, the Run ends with "user stop" after the Macro-action or the Raw input that plays, and at once in a Model call: see `untilStop`. */
+  /** When it gives true, the Run ends with "user stop" before the next frame, and at once in a Model call: see `untilStop`. */
   stopAsked?: () => boolean;
   /** The Run continues this Run record: the Harness loads its Checkpoint or replays its buttons, and keeps its events. `name` is its file in lab/runs/. */
   parent?: ParentRecord;
@@ -426,7 +426,7 @@ export class Harness {
     const frameBudget = this.#frameBudget ?? bot.frameBudget ?? Number.POSITIVE_INFINITY;
     const goal = this.#goal ?? bot.goal ?? LAST_MILESTONE;
     const noProgressLimit = this.#noProgressLimit ?? bot.noProgressLimit ?? Number.POSITIVE_INFINITY;
-    const limits = new RunLimits({ goal, lastFrame: this.frame + frameBudget, noProgressLimit, progress: this.progress(), ...modelLimits(bot.model), runStart: (this.#runStart ??= this.frame) }, this.#events);
+    const limits = new RunLimits({ goal, lastFrame: this.frame + frameBudget, noProgressLimit, progress: this.progress(), ...modelLimits(bot.model), runStart: (this.#runStart ??= this.frame), stopAsked: this.#stopAsked }, this.#events);
     this.#phase = { kind: "playing", limits };
     let endReason: EndReason = "bot stopped";
     let planLimit: string | undefined;
@@ -951,7 +951,6 @@ export class Harness {
       const waiting = this.#run.game.waitingFor();
       this.#phase.limits.atAction(this.#watch.milestones(), this.progress(), this.#events.length, { frame: this.frame, decisionPoint: isDecisionPoint(waiting), walk: waiting.kind === "walk" });
     }
-    this.stopIfAsked();
     return result;
   }
 
@@ -1086,12 +1085,7 @@ export class Harness {
     this.#events.push(event);
     listener?.(event, this);
     if (this.#phase.kind === "playing") this.#phase.limits.afterCall(this.#events);
-    this.stopIfAsked();
     return event;
-  }
-
-  private stopIfAsked(): void {
-    if (this.#phase.kind === "playing" && this.#stopAsked()) throw new RunEnd("user stop");
   }
 
   private battleState(battle: Battle): BattleState {
@@ -1123,7 +1117,7 @@ export class Harness {
     return { player, grid: { ...game.withObstacles({ ...grid, kinds }, closed), signs: grid.signs.filter((s) => s.kind === "sign") }, actors };
   }
 
-  // A script runs during a whole text, choice or Raw input, so only a battle stops them.
+  // A script runs during a whole text, choice or Raw input: of the game events, only a battle stops them.
   private advance(keys: number): boolean {
     if (this.#phase.kind === "playing") this.#phase.limits.beforeFrame(this.frame);
     this.#run.runFrame(keys);

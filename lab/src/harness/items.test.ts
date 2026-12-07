@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { BERRY_POUCH_POCKET, ITEMS_POCKET, TM_CASE_POCKET } from "../bag";
 import { decryptBox } from "../party";
 import { ROM_FILE, Run, SAVES_DIR } from "../run";
+import { addSecondPokemon } from "./game-fixtures";
 import { Harness, must } from "./harness";
 
 setDefaultTimeout(120_000);
@@ -30,6 +31,8 @@ const ITEM_TM_CASE = 364;
 const ITEM_BERRY_POUCH = 365;
 const SPECIES_NIDORINA = 30;
 const SPECIES_GLOOM = 44;
+const MOVE_WITHDRAW = 110;
+const MOVE_BUBBLE = 145;
 
 type Slot = [pocket: number, row: number, item: number, quantity?: number];
 
@@ -311,6 +314,20 @@ describe.skipIf(!existsSync(ROM_FILE) || !existsSync(PARTY_SAVE))("Berries", () 
     expect(quantity(harness, "LEPPA BERRY")).toBe(0);
     await toBattleAction(harness);
     expect(pps(harness).slice(0, 2).every((pp) => pp > 2)).toBe(true);
+  });
+
+  test("in a battle, ETHER on a Pokémon that is not first in the battle order gives back the PP of its own move", async () => {
+    const { harness, run } = await atWalk({ save: BAG_SAVE, bag: [[ITEMS_POCKET, 0, ITEM_ETHER]], mons: [{ pp: [35, 2] }] });
+    addSecondPokemon(run);
+    patchMon(run, 1, { moves: [MOVE_BUBBLE, MOVE_WITHDRAW], pp: [30, 40] });
+    await toWildBattle(harness);
+    must(await harness.switch(1));
+    await toBattleAction(harness);
+    must(await harness.use("ETHER", 0, "TAIL WHIP"));
+    expect(quantity(harness, "ETHER")).toBe(0);
+    await toBattleAction(harness);
+    expect(pps(harness, 0)).toEqual([35, 12]);
+    expect(pps(harness, 1)).toEqual([30, 40]);
   });
 
   test("in a battle, the game refuses a Berry with no effect: impossible with its text, and back at the battle action", async () => {

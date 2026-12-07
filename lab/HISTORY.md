@@ -820,3 +820,11 @@ The steps of the lab, in order. Each step gives what we added, and what a Run ta
     - The label names the model two times, for example `claude-opus-5-5 + coach claude-opus-5-5`, so the Run is not the same player as its model alone.
 
     No Run played this version when this change was made. The first check is one model with itself as the Coach against the same model alone.
+
+## 56. A MAX ETHER in a battle, and a stop that always works (2026-12-07)
+
+111. Run 00095 beat Lorelei and Bruno in part 13. Against Agatha's GENGAR, the model chose `use MAX ETHER on 2 ICE BEAM`. The action had no end. The game showed "Restore which move?" for 3 million frames, and the cursor moved up one row each time. A stop from the Viewer did not end the Run, so the Run lost part 13. The Checkpoint of part 12 stays. What this step changes:
+
+    - The party menu of a battle puts the party in the battle order (`UpdatePartyToBattleOrder`). After a switch, slot 2 of that order was another Pokémon. The Harness read the move there after the menu opened, so it did not find ICE BEAM. Now the Harness reads the slot of the move before the Bag opens.
+    - A cursor that returns to a row that it passed makes the action impossible. A row below 0 is impossible at once: the Harness plays no frame. So a wrong row ends the action, and the next decision can choose again.
+    - The Harness reads a stop request before each frame. So a stop ends the Run also in the middle of an action. Before, the stop came only after an action or a Model call.

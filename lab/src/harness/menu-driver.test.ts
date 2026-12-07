@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { Game } from "../game";
 import { Keys } from "../protocol";
-import { MenuDriver } from "./menu-driver";
+import { fake } from "./fakes";
+import { MenuDriver, type MenuGame } from "./menu-driver";
 
 const MOVE = { name: "VINE WHIP", pp: 5 };
 
@@ -294,5 +295,88 @@ describe("the Pokémon PC", () => {
     const pc = pokemonPc({ party: mons(2) });
     expect(pc.driver.leave()).toEqual({ status: "done", text: [] });
     expect(pc.waiting()).toBe("choice");
+  });
+});
+
+function wrappingMenu(rows: number, start: number) {
+  let cursor = start;
+  let read = { held: 0, pressed: 0 };
+  let frames = 0;
+  const game = fake<MenuGame>({
+    keysRead: () => read,
+    wordScreen: () => null,
+    waitingFor: () => ({ kind: "choice" }),
+    bagMenu: null,
+    bagQuantity: null,
+    battleCursor: null,
+    battleMenuSlot: null,
+    battleTargetCursor: null,
+    boxMons: null,
+    buyList: null,
+    currentBox: null,
+    findInBag: null,
+    flashActive: null,
+    flyLanding: null,
+    flyMap: null,
+    flyUser: null,
+    itemPcRow: null,
+    itemStorageCursor: null,
+    menuMessage: null,
+    messageText: null,
+    messages: null,
+    money: null,
+    namingScreen: null,
+    party: null,
+    partyMenu: null,
+    pcItems: null,
+    pcQuantity: null,
+    pcTransfer: null,
+    pokemonPcCursor: null,
+    requireBattle: null,
+    shopMenu: null,
+    startMenu: null,
+    storageScreen: null,
+    tradeDone: null,
+    tradeQuantity: null,
+    tradeYesNo: null,
+    waitingTexts: null,
+    whitingOut: null,
+    withdrawMenuCursor: null,
+  });
+  const input = {
+    advance(keys: number): boolean {
+      frames++;
+      read = { held: keys, pressed: keys & ~read.held };
+      if (read.pressed & Keys.Down) cursor = (cursor + 1) % rows;
+      if (read.pressed & Keys.Up) cursor = (cursor + rows - 1) % rows;
+      return false;
+    },
+  };
+  return { driver: new MenuDriver(game, input), cursor: () => cursor, frames: () => frames };
+}
+
+describe("the cursor of a menu", () => {
+  test("it moves to the row of the target", () => {
+    const menu = wrappingMenu(4, 1);
+    expect(menu.driver.moveMenuCursor(3, menu.cursor)).toEqual({ status: "done" });
+    expect(menu.cursor()).toBe(3);
+  });
+
+  test("a place below 0 is impossible, with no frame", () => {
+    const menu = wrappingMenu(4, 1);
+    expect(menu.driver.moveMenuCursor(-1, menu.cursor)).toEqual({ status: "impossible", reason: "the menu has no place -1" });
+    expect(menu.frames()).toBe(0);
+  });
+
+  test("a row after the last one is impossible after one cycle of the menu, and not a press with no end", () => {
+    const menu = wrappingMenu(4, 1);
+    expect(menu.driver.moveMenuCursor(5, menu.cursor)).toEqual({ status: "impossible", reason: "the cursor does not reach 5" });
+    expect(menu.cursor()).toBe(1);
+  });
+
+  test("a cursor with its own key is impossible after one cycle too", () => {
+    const menu = wrappingMenu(4, 1);
+    expect(menu.driver.moveCursor(5, menu.cursor, () => Keys.Down)).toEqual({ status: "impossible", reason: "the cursor does not reach 5" });
+    expect(menu.cursor()).toBe(1);
   });
 });
