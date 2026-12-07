@@ -2,7 +2,7 @@ import { Dna, Flag, Gauge, Layers, Milestone, Play, RotateCcw, Square, Timer, Tr
 import { type ComponentChildren, render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Evolution, EvolutionFacts, Generation } from "../src/genetic/evolution";
-import type { Fitness } from "../src/genetic/fitness";
+import { type Fitness, TERMS } from "../src/genetic/fitness";
 import type { EvolutionRun } from "../src/genetic/evolve-process";
 import { GROUP_NAMES, GROUPS, type Genome, weightOf } from "../src/genetic/genome";
 import { BESTS_RACE, type ClientMessage, DEFAULT_PARALLEL, evolutionPath, generationRace, MAX_PARALLEL, PLAIN_NAME } from "../src/protocol";
@@ -18,10 +18,9 @@ const farthest = (member: Member) => member.runs.reduce((a, b) => (b.milestones.
 const seedText = (seed: number) => `0x${seed.toString(16)}`;
 
 // The terms of the bars, in the order of the series colors. `frames` is negative and small: the rows give its value as a number.
-const BAR_TERMS = ["milestones", "maps", "exits", "texts", "triggers", "levels", "parcel", "towardOak"] as const;
+const BAR_TERMS = TERMS.filter((term) => term !== "frames");
 type Terms = Partial<Fitness["terms"]>;
 
-/** The points of each term of the bars, with `undefined` for a term that the Fitness version of the file does not have (`triggers` before version 2, `parcel` and `towardOak` before version 4). */
 const pointsOf = (terms: Terms) => BAR_TERMS.map((term) => terms[term]?.points);
 const seriesOf = (i: number) => `series-${i + 1}`;
 const segmentsOf = (points: readonly (number | undefined)[]) => points.flatMap((value, i) => (value === undefined ? [] : [{ label: BAR_TERMS[i], value, color: seriesOf(i) }]));

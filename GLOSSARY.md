@@ -49,7 +49,7 @@ The weights of a **Genetic bot**: how much it likes each property of an action, 
 _Avoid_: chromosome, plan, individual
 
 **Fitness**:
-The number that tells how far a **Run** of a **Genetic bot** went in the game: its **Milestones**, what it discovered and the levels of its party. It has a version, as a **Bot** has. In an **Evolution**, the **Fitness** of a **Genome** is the mean of the **Fitness** of its **Runs** on the **training seeds**.
+The number that tells how far a **Run** of a **Genetic bot** went in the game. It counts the **Milestones** and the battles with trainers that the **Run** won. It also counts what the **Run** discovered and the levels of its party. It has a version, as a **Bot** has. In an **Evolution**, the **Fitness** of a **Genome** is the mean of the **Fitness** of its **Runs** on the **training seeds**.
 _Avoid_: score, reward
 
 **Guide**:

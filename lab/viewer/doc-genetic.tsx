@@ -85,7 +85,7 @@ export function GenomePage() {
 export function FitnessPage() {
   return (
     <Page
-      lead="The Fitness gives a note to a Run of the Genetic bot, from its Run record only: the Milestones first, then what the Run discovered, then the levels of the party, and fewer frames last."
+      lead="The Fitness gives a note to a Run of the Genetic bot, from its Run record only. The Milestones count most, then the battles with trainers that the Run won. Then come what the Run discovered and the levels of the party. Fewer frames count last."
       details={[
         ["Version", `the Fitness has a version, as a Bot has. Now: version ${FITNESS_VERSION}. A change of a weight or of a count is a new version, and it can rank old Run records again.`],
         ["Only distinct things", "a map, an exit and a text count one time each. A Run that walks between Pallet Town and Route 1 again and again gets no more points than a Run that walks there one time: it only has more frames."],
@@ -94,6 +94,7 @@ export function FitnessPage() {
         ["Triggers", "an action that the game stops with the reason `trigger`, for example PROF. OAK who stops the player at the north of Pallet Town. Its first text tells the trigger, so a trigger that stops the player again with the same text (“Don't go away yet!”) counts one time. The reason `script` does not count: it is a sign that the game reads when the walk bumps into it. Version 2 added this term with the reason `script` too; version 3 keeps only `trigger`."],
         ["Levels", "the sum of the levels of the party in the last `team` entry of the State track. The logarithm makes the first levels important, and many levels with no progress are not."],
         ["Parcel and cells toward Oak", "a guide to the Milestone `pokedex` only, from version 4. The clerk of the Viridian City shop gives OAK'S PARCEL when the player goes in, so the `map` event of the shop tells that the player has the parcel. After it, each cell of the Track on Viridian City, Route 1, Pallet Town or the lab gets its number of cells to the cell below PROF. OAK, with no walls: on the outdoor maps, the cells to the door of the lab, plus 8. The term counts how much nearer than the door of the shop (90 cells) the Run went, at its nearest cell, so a step back loses nothing. Before the parcel, a walk toward the lab gives nothing. The next Milestones will need their own guides."],
+        ["Trainer battles won", "from version 5. A `money` event of the cause `battle` that adds money tells that the Run won a battle with a trainer: only a winner gets the prize money. The `trainer` event does not tell a win: the game also sets the flag of a lost first rival battle. The last `faint` event does not tell it: after the last hit on the foe, a recoil can make the Pokémon of the player faint. A wild battle, or a battle with no end, counts 0."],
         ["Frames", "the frames of the Run result. A Continued Run counts the whole Run."],
         ["Detail", "the Fitness gives the note and, for each term, its count and its points: they show why a Genome got its note."],
       ]}
@@ -110,6 +111,7 @@ export function FitnessPage() {
             ["20 × log2(1 + levels)", "the sum of the levels of the party at the end of the Run"],
             ["200 × parcel", "1 when the Run went in the Viridian City shop, where the clerk gives OAK'S PARCEL"],
             ["3 × cells toward Oak", "with the parcel, the cells from the door of the shop to the nearest cell to PROF. OAK, from 0 to 90"],
+            ["300 × trainer battles won", "the battles with a trainer that paid prize money"],
             ["− frames / 100 000", "the frames of the Run"],
           ]}
         />
@@ -205,7 +207,7 @@ export function EvolutionsTabPage() {
         ["Older format", "the page also shows an Evolution file of an older format, for example format 1 (Genetic bot version 1): it does not continue, but a new Evolution can start from it. A file of format 1 has no Race. A Genome of version 1 has the group `walk` only: its groups `choice` and `battle` show “not in the Genetic bot version 1”, with the weight 0."],
         ["Best Genome", "the best Genome of the Evolution is the best Genome of the last Generation with a new best: only a new best writes a Run record. “Born in Generation n” is the first Generation that holds its id: an elite keeps its id and its parents. An elite plays again in each Generation, and its Fitness can change when the frame limit grows."],
         ["Scale of the bars", "the bars of a Generation card share one scale: the full width is the largest sum of the points of the terms, the sum of the best Genome. So the length of a bar compares two Genomes, and the length of a segment compares two terms."],
-        ["Fitness version 1", "a file of the Fitness version 1 has no term `triggers`: the legend tells “not in Fitness v1”, and the bars have no segment for it."],
+        ["Older Fitness versions", "a file of an older Fitness version has no term that a later version added. Version 2 added `triggers`, version 4 added `parcel` and `towardOak`, and version 5 added `trainerWins`. For such a term, the legend tells “not in Fitness vN”, and the bars have no segment."],
         ["First view", "the page shows the Evolution whose file changed last, and its last Generation. The card follows the last Generation while an Evolution plays, until you pick a Generation."],
         ["Server routes", "`/evolution/list.json` lists the Evolutions of `runs/evolutions/`. Each has its number of Generations, the reason why it does not continue and the time of the last change of its file. `/evolution/file/<name>` gives the file of one Evolution."],
       ]}

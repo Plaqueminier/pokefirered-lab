@@ -2,9 +2,10 @@ import type { RunEvent, RunRecord } from "../harness/record";
 import { TRACK_FIELD, TRACK_POINT } from "../protocol";
 
 /** A change of a weight or of a count is a new version. */
-export const FITNESS_VERSION = "4";
+export const FITNESS_VERSION = "5";
 
-type Term = "milestones" | "maps" | "exits" | "texts" | "triggers" | "levels" | "parcel" | "towardOak" | "frames";
+export const TERMS = ["milestones", "maps", "exits", "texts", "triggers", "levels", "parcel", "towardOak", "trainerWins", "frames"] as const;
+type Term = (typeof TERMS)[number];
 
 type FitnessTerm = { count: number; points: number };
 
@@ -19,6 +20,7 @@ const POINTS: Record<Term, (count: number) => number> = {
   levels: (count) => 20 * Math.log2(1 + count),
   parcel: (count) => 200 * count,
   towardOak: (count) => 3 * count,
+  trainerWins: (count) => 300 * count,
   frames: (count) => -count / 100_000,
 };
 
@@ -36,15 +38,16 @@ export function fitness(record: RunRecord): Fitness {
     levels: team?.kind === "team" ? team.team.reduce((sum, mon) => sum + mon.level, 0) : 0,
     parcel: parcelFrame(record.events) === null ? 0 : 1,
     towardOak: cellsTowardOak(record),
+    trainerWins: trainerWins(record.events),
     frames: record.result.frames,
   };
-  const terms = Object.fromEntries(Object.entries(counts).map(([term, count]) => [term, { count, points: POINTS[term as Term](count) }])) as Record<Term, FitnessTerm>;
+  const terms = Object.fromEntries(TERMS.map((term) => [term, { count: counts[term], points: POINTS[term](counts[term]) }])) as Record<Term, FitnessTerm>;
   return { version: FITNESS_VERSION, note: Object.values(terms).reduce((note, term) => note + term.points, 0), terms };
 }
 
 export function meanFitness(all: readonly Pick<Fitness, "note" | "terms">[]): Pick<Fitness, "note" | "terms"> {
   const mean = (value: (fitness: Pick<Fitness, "note" | "terms">) => number) => all.reduce((sum, fitness) => sum + value(fitness), 0) / all.length;
-  const terms = Object.fromEntries((Object.keys(POINTS) as Term[]).map((term) => [term, { count: mean((f) => f.terms[term].count), points: mean((f) => f.terms[term].points) }])) as Record<Term, FitnessTerm>;
+  const terms = Object.fromEntries(TERMS.map((term) => [term, { count: mean((f) => f.terms[term].count), points: mean((f) => f.terms[term].points) }])) as Record<Term, FitnessTerm>;
   return { note: mean((f) => f.note), terms };
 }
 
@@ -71,6 +74,21 @@ function textsAfter(events: readonly RunEvent[], starts: (event: ActionEvent) =>
   }
   if (read && read.length > 0) texts.push(read);
   return texts;
+}
+
+// The game sets the flag of the first rival battle on a loss too (CB2_EndTrainerBattle), but pays the prize only on B_OUTCOME_WON (Cmd_getmoneyreward).
+function trainerWins(events: readonly RunEvent[]): number {
+  let wins = 0;
+  let trainer = false;
+  let paid = false;
+  for (const event of events) {
+    if (event.type === "money" && event.cause === "battle" && event.after > event.before) paid = true;
+    if (event.type !== "battle") continue;
+    if (event.state === "end" && trainer && paid) wins++;
+    trainer = event.state === "start" && event.trainer === true;
+    paid = false;
+  }
+  return wins;
 }
 
 // A guide to the Milestone `pokedex` only: the next Milestones will need their own guide.
