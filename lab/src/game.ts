@@ -31,7 +31,7 @@ import { EventReads, FLAG_HIDDEN_ITEMS_COUNT, FLAG_HIDDEN_ITEMS_START, FLAG_SYS_
 import type { Inventory } from "./inventory";
 import { bitAt, type Memory, type Ref } from "./memory";
 import { keyboardBytes, FLAG_SYS_GAME_CLEAR, FLAG_SYS_POKEDEX_GET, multichoice, multichoiceGrid, type NamingScreen, namingScreen, partyLearnMoveBox, type PartyMenu, partyMenu, pcMenu, playerPcMenu, ppMoveCursor, SCRIPT_CONTEXT_SHUTDOWN, scriptListMenu, startMenu, type WordScreen, wordScreen } from "./menus";
-import { type BoxMon, nameAt, newMove, type PartyMon, type PartyMove, readBoxMons, readParty } from "./party";
+import { type BoxMon, nameAt, newMove, type PartyMon, type PartyMove, readBoxMons, readParty, readPartyLevels } from "./party";
 import { currentBox, itemPcRow, itemStorageCursor, type PcItem, pcItems, pcQuantity, pcTransfer, pokemonPcCursor, storageScreen, type StorageScreen, withdrawMenuCursor } from "./pc";
 import { activeTask, type Choice, type Decode, decoder, type Messages, oneLine, Prompts } from "./prompts";
 import { namedSave, type TrainerNames } from "./save-file";
@@ -848,6 +848,10 @@ export class Game {
   /** The party in the order of the game. */
   party(): PartyMon[] {
     return readParty(this.mem, this.decode);
+  }
+
+  partyLevels(): number[] {
+    return readPartyLevels(this.mem);
   }
 
   /** The number of Pokémon of a species in the boxes of the PC. */

@@ -1,7 +1,7 @@
 import { isUnidentifiedGhost, UNIDENTIFIED_GHOST } from "./battle";
 import type { Game } from "./game";
 import { bitAt, type Memory } from "./memory";
-import { nameAt, PARTY_SIZE, readWatchedParty, SPECIES_NONE, statusOf, type WatchedMon } from "./party";
+import { nameAt, PARTY_SIZE, partyCount, readWatchedParty, SPECIES_NONE, statusOf, type WatchedMon } from "./party";
 import type { BattleSide } from "./protocol";
 import type { Decode } from "./prompts";
 
@@ -76,7 +76,7 @@ export class EventReads {
   }
 
   playerParty(): WatchedMon[] | null {
-    return readWatchedParty(this.mem, this.decode, "gPlayerParty", Math.min(this.mem.global("gPlayerPartyCount").int(), PARTY_SIZE));
+    return readWatchedParty(this.mem, this.decode, "gPlayerParty", partyCount(this.mem));
   }
 
   enemyParty(): WatchedMon[] | null {

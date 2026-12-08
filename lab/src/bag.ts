@@ -1,5 +1,5 @@
 import type { Memory, Ref } from "./memory";
-import { canLearnTmHm, monIds, nameAt, newMove, PARTY_SIZE, type PartyMon, type PartyMove, type StageName } from "./party";
+import { canLearnTmHm, monIds, nameAt, newMove, partyCount, type PartyMon, type PartyMove, type StageName } from "./party";
 import { activeTask, type Decode, oneLine } from "./prompts";
 import { functionName } from "./symbols";
 
@@ -174,7 +174,7 @@ export function readStones(mem: Memory, decode: Decode, nationalDex: boolean): S
 }
 
 function stoneEvolutions(mem: Memory, stone: number, decode: Decode, nationalDex: boolean): Stone["evolutions"] {
-  return Array.from({ length: Math.min(mem.global("gPlayerPartyCount").int(), PARTY_SIZE) }, (_, slot) => slot).flatMap((slot) => {
+  return Array.from({ length: partyCount(mem) }, (_, slot) => slot).flatMap((slot) => {
     const { species, item, isEgg } = monIds(mem, slot);
     if (isEgg || mem.global("gItems").at(item).field("holdEffect").int() === HOLD_EFFECT_PREVENT_EVOLVE) return [];
     const rows = mem.global("gEvolutionTable").at(species);

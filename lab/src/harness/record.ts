@@ -274,7 +274,7 @@ export class GameWatch {
   }
 
   get gameProgress(): number {
-    this.#levels = Math.max(this.#levels, this.game.party().reduce((sum, mon) => sum + mon.level, 0));
+    this.#levels = Math.max(this.#levels, this.game.partyLevels().reduce((sum, level) => sum + level, 0));
     this.#flags = Math.max(this.#flags, this.game.flagProgress());
     return this.#maps.size + this.#milestones.size + this.#levels + this.#flags;
   }

@@ -80,11 +80,21 @@ export type PartyMon = {
   moves: PartyMove[];
 };
 
-export function readParty(mem: Memory, decode: Decode): PartyMon[] {
-  const count = Math.min(mem.global("gPlayerPartyCount").int(), PARTY_SIZE);
+export function partyCount(mem: Memory): number {
+  return Math.min(mem.global("gPlayerPartyCount").int(), PARTY_SIZE);
+}
+
+function partyMons(mem: Memory): Ref[] {
   const party = mem.global("gPlayerParty");
-  return Array.from({ length: count }, (_, i) => {
-    const mon = party.at(i);
+  return Array.from({ length: partyCount(mem) }, (_, i) => party.at(i));
+}
+
+export function readPartyLevels(mem: Memory): number[] {
+  return partyMons(mem).map((mon) => mon.field("level").int());
+}
+
+export function readParty(mem: Memory, decode: Decode): PartyMon[] {
+  return partyMons(mem).map((mon) => {
     const box = mon.field("box");
     const personality = box.field("personality").int();
     const { substructs, growth, attacks, misc } = decryptBox(box);
@@ -296,29 +306,39 @@ function idCounts(mem: Memory): IdCounts {
   return { species: mem.global("gSpeciesNames").length, moves: mem.global("gMoveNames").length };
 }
 
-// `secure` is changed in place. GetBoxMonData and SetBoxMonData (pokemon.c) decrypt a box in place, and a frame can end before they encrypt it again: then the bytes are already plain.
+// GetBoxMonData and SetBoxMonData (pokemon.c) XOR a box in place, one word at a time, and a frame can end before, in or after this loop (Run 00096).
+// A cut form also needs game ids, because the checksum has only 16 bits. The ids cover only the species and move words.
 // SetBoxMonData writes the new value before the new checksum. In this frame, no form gives the checksum: the plain bytes win when only they give a species and moves of the game.
 function decryptMon(ids: IdCounts, personality: number, otId: number, boxChecksum: number, secure: Uint8Array): DecryptedMon {
   const key = (personality ^ otId) >>> 0;
-  const substructs = new DataView(secure.buffer, secure.byteOffset, secure.byteLength);
   const positions = SUBSTRUCT_POSITIONS[personality % SUBSTRUCT_POSITIONS.length];
   const [growth, attacks, misc] = [positions[0], positions[1], positions[3]].map((position) => Number(position) * SUBSTRUCT_SIZE);
-  const plain = checksum(substructs) === boxChecksum;
-  const plainIds = hasGameIds(ids, substructs, growth, attacks);
-  xorSecure(substructs, key);
-  const decrypted = checksum(substructs) === boxChecksum;
-  if (!decrypted && (plain || (plainIds && !hasGameIds(ids, substructs, growth, attacks)))) xorSecure(substructs, key);
-  return { substructs, growth, attacks, misc, valid: plain || decrypted };
+  const raw = new DataView(secure.buffer, secure.byteOffset, secure.byteLength);
+  const words = Array.from({ length: secure.byteLength / 4 }, (_, word) => raw.getUint32(word * 4, true));
+  const form = (wordKey: WordKey): DataView => {
+    const view = new DataView(new ArrayBuffer(secure.byteLength));
+    words.forEach((value, word) => view.setUint32(word * 4, (value ^ wordKey(word)) >>> 0, true));
+    return view;
+  };
+  const givesChecksum = (view: DataView) => checksum(view) === boxChecksum;
+  const hasIds = (view: DataView) => hasGameIds(ids, view, growth, attacks);
+  const decrypted = form(() => key);
+  const plain = form(() => 0);
+  const found = [decrypted, plain].find(givesChecksum) ?? cutKeys(words.length, key).map(form).find((view) => givesChecksum(view) && hasIds(view));
+  const substructs = found ?? (hasIds(plain) && !hasIds(decrypted) ? plain : decrypted);
+  return { substructs, growth, attacks, misc, valid: found !== undefined };
+}
+
+type WordKey = (word: number) => number;
+
+function cutKeys(wordCount: number, key: number): WordKey[] {
+  return Array.from({ length: wordCount - 1 }, (_, i) => i + 1).flatMap((cut): WordKey[] => [(word) => (word < cut ? key : 0), (word) => (word < cut ? 0 : key)]);
 }
 
 function hasGameIds(ids: IdCounts, substructs: DataView, growth: number, attacks: number): boolean {
   const species = substructs.getUint16(growth, true);
   const moves = Array.from({ length: MAX_MON_MOVES }, (_, slot) => substructs.getUint16(attacks + slot * 2, true));
   return species !== SPECIES_NONE && species < ids.species && moves.every((move) => move < ids.moves);
-}
-
-function xorSecure(substructs: DataView, key: number): void {
-  for (let offset = 0; offset < substructs.byteLength; offset += 4) substructs.setUint32(offset, (substructs.getUint32(offset, true) ^ key) >>> 0, true);
 }
 
 export function statusOf(status1: number): Status {
