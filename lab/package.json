@@ -24,11 +24,11 @@
     "prepare": "cd .. && husky lab/.husky"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@openai/codex": "0.174.0",
+    "@biomejs/biome": "2.6.11",
+    "@openai/codex": "0.177.4",
     "@types/bun": "1.4.5",
     "husky": "9.1.7",
-    "knip": "6.53.0",
+    "knip": "6.56.0",
     "lint-staged": "17.7.0",
     "typescript": "7.0.2"
   },
@@ -45,7 +45,7 @@
     "@fontsource/jetbrains-mono": "5.3.1",
     "@fontsource/raleway": "5.3.1",
     "bun-plugin-tailwind": "0.1.2",
-    "lucide-preact": "1.88.0",
+    "lucide-preact": "1.91.0",
     "preact": "11.3.0",
     "tailwindcss": "4.3.5"
   }
